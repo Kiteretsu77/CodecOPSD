@@ -1,5 +1,6 @@
 {
  "label": "Depth map + object photos: 4 pictures",
+ "rank": 39,
  "order": 9,
  "source": "pictures generated (depth map from a generated photo)",
  "args": [

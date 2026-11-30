@@ -21,6 +21,7 @@ from PIL import ImageOps
 
 from . import state
 from .cache import example_rows, remember, request_key, finish, computed, read_meta, example_size, page_examples
+from .cache import canvas_note
 from .inputs import check_tags, open_picture, open_reference, parse_seed, parse_size, source_of
 from .media import display_copy, input_paths
 from .outputs import page_outputs
@@ -170,7 +171,7 @@ def run_image_raw(prompt, files, size, strategy, picture_motion, picture_residua
                                                              picture_residual, vlm, vlm_scale, seed])))
     order = ["released", "student"] if mode == "both" else [mode]  # Teacher first: the GPU warm-up falls on it
     runs, page = {}, page if page is not None else new_page()
-    setting = (f"output {height} x {width}", codec["text"])
+    setting = (f"output {height} x {width}{canvas_note(height, width)}", codec["text"])
     sources = [f"{i.height} x {i.width}" for i in (ImageOps.exif_transpose(image) for image in images)]
     page["running"].update({w: report.id for w in order})
     out = lambda final: finish("minimax_h3_image", ex, runs, order, setting=setting, final=final, page=page, me=report.id)
@@ -197,6 +198,7 @@ def run_image_raw(prompt, files, size, strategy, picture_motion, picture_residua
             run["clock"].add("write the image files", time.perf_counter() - t)
             finish_stats(run, "minimax_h3_image", who, ex)
             remember("minimax_h3_image", ex, who, run)
+            run["size"] = (run["result"].height, run["result"].width)  # the output's size, shown with its label
             run["result"] = str(path.with_suffix(".jpg"))
             runs[who] = page["fresh"][who] = run
             release(page, who, report.id)

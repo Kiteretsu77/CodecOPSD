@@ -1,5 +1,6 @@
 {
  "label": "Person + bicycle + place: 3 pictures",
+ "rank": 46,
  "order": 18,
  "source": "pictures generated with MiniMax-H3-Image",
  "args": [

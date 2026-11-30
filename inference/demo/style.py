@@ -18,6 +18,8 @@ INTRO = """
 # two lines on the page (split at "\n")
 SUMMARY = ("Our CodecOPSD prunes about 70% of the condition tokens at similar quality, for over 2x faster denoising.\n"
            "More aggressive settings run even faster.")
+SUMMARY_IMAGE = ("Our CodecOPSD prunes about 65% of the condition tokens at similar quality, for about 2x faster "
+                 "denoising.\nMore aggressive settings run even faster.")  # the image page (MiniMax-H3-Image numbers)
 
 # System fonts: the page loads nothing from outside the demo (the default theme fetches Google Fonts).
 THEME = gr.themes.Soft(primary_hue="blue", font=["ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto",
@@ -32,6 +34,7 @@ CSS = """
 .hdr-title {font-size: 28px !important; font-weight: 700 !important; margin: 0 auto 14px auto !important; max-width: 900px; text-wrap: balance}
 .intro-line {font-size: 16px; margin: 14px 0 0 0 !important; text-wrap: balance}
 .star-line {font-size: 15px; margin: 10px 0 0 0 !important; text-wrap: balance}
+.star-line a {padding: 0 !important}  /* Gradio pads links in an HTML block: "GitHub repo ." looked spaced out */
 /* colours: the Student and its numbers in blue, the Teacher and its numbers in orange, precomputed results in purple;
    red only for the speed-up */
 .ours-panel [data-testid="block-label"] {background: #1d4ed8 !important; color: #ffffff !important; font-weight: 700 !important;
@@ -74,6 +77,17 @@ CSS = """
 .car-nav.side .car-tab {background: var(--block-background-fill) !important; color: #64748b !important;
   border-color: var(--border-color-primary) !important}
 .car-tab.on .car-dot {background: #ffffff}
+/* a narrow result column: no button breaks its text over two lines; the page buttons (arrows, CodecOPSD, Original) stay
+   on one line and Side by Side moves under them; below 580 px the arrows go (the two tabs switch the pages too), below
+   420 px the buttons get smaller, and only below 340 px (a phone) the two tabs stack. !important: Gradio scopes the page
+   CSS (.gradio-container-<version> .contain ...), which outranks a plain rule inside @container */
+.car-nav {flex-wrap: wrap; row-gap: 8px; container-type: inline-size}
+.car-pages {display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap}
+.car-tab, .car-side {white-space: nowrap; flex: none}
+.car-side {margin-left: 2px !important}
+@container (max-width: 580px) {.car-arrow {display: none !important}}
+@container (max-width: 420px) {.car-pages {gap: 6px} .car-tab, .car-side {font-size: 13px !important; padding: 5px 10px !important}}
+@container (max-width: 340px) {.car-pages {flex-wrap: wrap; justify-content: center; row-gap: 6px}}
 .core-info p {font-size: 17px; margin: 4px 0}
 .codec-note p {font-size: 13px; color: #4b5563; margin: 6px 0 0 0}
 .codec-strategy label:first-of-type {font-weight: 700}  /* Default (recommended) */
@@ -150,6 +164,12 @@ a.hdr-author {color: #1d4ed8; text-decoration: none} a.hdr-author:hover {text-de
 /* a moving thumbnail (a short silent loop of the stored result) is only a picture: the tile's button takes the click */
 .examples .thumbnail-item video {pointer-events: none}
 @media (max-width: 640px) {.examples .grid-container {grid-template-columns: repeat(12, minmax(0, 1fr)) !important}}
+/* the picture page's examples: a mosaic of the pictures at their own ratio on a finer grid (48 columns, 24 on a phone),
+   placed by the script in HEAD; .tile-sizes carries each example's "tile" (large / small) to it and is not shown */
+.examples.photo-mosaic .grid-container {grid-template-columns: repeat(48, minmax(0, 1fr)) !important}
+@media (max-width: 640px) {.examples.photo-mosaic .grid-container {grid-template-columns: repeat(24, minmax(0, 1fr)) !important}}
+.examples.photo-mosaic .grid-container > * {grid-column: span 12; grid-row: span 16}
+.tile-sizes-block {display: none !important}
 .stats-src {font-weight: 600; font-size: 11px}
 .stats-live {color: #15803d}
 .stats-precomputed {color: #7c3aed}
@@ -481,6 +501,133 @@ HEAD = """
       cell.style.gridRow = `${b.y + 1} / span ${b.h}`;
     });
   };
+  // The picture page (".photo-mosaic"): the pictures at their own ratio (a tile crops at most about 10 %) as a mosaic on
+  // the fine grid. User 11/29: no gutter may run straight across the gallery, left to right or top to bottom; the
+  // first four examples (example.json "rank" 1 to 4, hand-picked) make the first row; an example marked "tile":
+  // "large" (the very tall pictures) is about two cells high, one marked "small" about 3/4 of a cell, every other about
+  // one cell (a fifth of the gallery's width, 140 to 300 px) give or take 8 %. The ratios come with the page
+  // (.tile-sizes data-ratios), so the mosaic is laid out at once and does not move while the pictures load.
+  // A beam search places the tiles in page order, each at the left end of the lowest free stretch (so the numbers read
+  // left to right, top to bottom), keeping the BEAM (40) cheapest partial mosaics; a step costs its change of size
+  // from the tile's target (at most 2x either way when the stretch allows), its crop, an edge that continues the one
+  // under it, a rest of the stretch too narrow for the next tile, and a level skyline (a gutter straight across). Of
+  // the finished mosaics of 24 searches (fixed seeds: the same width gives the same mosaic) the one with no straight
+  // gutter, then the shortest gutter pieces, the fewest lined-up corners, the least empty space at the bottom and the
+  // lowest search cost is used.
+  const PSPAN = 1.12, FIRST = 4, BEAM = 40;
+  const photoBeam = (ar, size, cols, colW, seed) => {
+    let s = seed * 7919 + 17;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const unit = ROW + GAP, px = w => w * colW + (w - 1) * GAP, cell = Math.max(140, Math.min(300, px(cols) / 5.2));
+    const n = ar.length, first = Math.min(FIRST, n), minW = Math.max(2, Math.round(cols * 0.08));
+    const wantH = ar.map((a, i) => cell * (size[i] === 'large' ? 2 + GAP / cell : size[i] === 'small' ? 0.78 : 0.92 + 0.16 * rnd()));
+    const want = wantH.map((h, i) => h * h * ar[i]), wantW = wantH.map((h, i) => (h * ar[i] + GAP) / (colW + GAP));
+    let beam = [{top: new Array(cols).fill(0), owner: new Array(cols).fill(-1), boxes: [], cost: 0}];
+    for (let i = 0; i < n; i++) {
+      const next = [];
+      // the first row keeps room for the rest of its tiles (each at least 70 % of its target width)
+      const rest = i < first - 1 ? wantW.slice(i + 1, first).reduce((sum, w) => sum + Math.max(minW, Math.round(0.7 * w)), 0) : 0;
+      for (const st of beam) {
+        const mine = [];  // this mosaic's steps; within 2x of the target size when it has any such step
+        const low = Math.min(...st.top), a = st.top.indexOf(low);
+        let b = a;
+        while (b < cols && st.top[b] === low) b++;
+        const seg = b - a, below = k => (st.owner[k] >= 0 ? st.boxes[st.owner[k]] : null);  // the tile under column k
+        for (let w = Math.min(minW, seg); w <= seg; w++) {
+          if (i === first - 1 && w !== seg) continue;  // the last tile of the first row fills it
+          if (seg - w < rest) continue;
+          if (seg - w !== 0 && seg - w < minW) continue;  // never a stretch narrower than a tile
+          const h0 = Math.max(3, Math.round((px(w) / ar[i] + GAP) / unit)), hs = new Set([h0]);
+          for (const k of [a - 1, a + w]) if (k >= 0 && k < cols && st.top[k] > low) hs.add(st.top[k] - low);
+          // edges that continue an edge of the tile right under them (a gutter running on)
+          const lined = (a > 0 && below(a)?.x === a ? 1 : 0)
+            + (a + w < cols && below(a + w - 1) && below(a + w - 1).x + below(a + w - 1).w === a + w ? 1 : 0);
+          // the rest of the stretch would squeeze the next tile (not in the first row, which plans its own room): the
+          // more it is narrower than the next tile's target width, the more it costs
+          const squeeze = i >= first - 1 && i + 1 < n && seg - w > 0 ? 8 * Math.max(0, Math.log(0.9 * wantW[i + 1] / (seg - w))) : 0;
+          for (const h of hs) {
+            const crop = Math.abs(Math.log(px(w) / (h * unit - GAP) / ar[i]));
+            if (crop > Math.log(PSPAN) && h !== h0) continue;
+            const change = Math.abs(Math.log(px(w) * (h * unit - GAP) / want[i]));
+            mine.push({st, a, w, h, low, change, cost: st.cost + 12 * change + 25 * crop + lined + squeeze + 0.3 * rnd()});
+          }
+        }
+        const near = mine.filter(m => m.change <= Math.log(2));
+        next.push(...(near.length ? near : mine));
+      }
+      if (!next.length) return [];
+      // a skyline that becomes level (every column ending at the same line, before the last tile) is a gutter running
+      // straight across the gallery: such a step costs as much as the final check charges for it
+      for (const m of next) {
+        const end = m.low + m.h;
+        if (i < n - 1 && m.st.top.every((t, x) => (x >= m.a && x < m.a + m.w ? end : t) === end)) m.cost += 1000;
+      }
+      next.sort((p, q) => p.cost - q.cost);
+      beam = next.slice(0, BEAM).map(m => {
+        const top = m.st.top.slice(), owner = m.st.owner.slice();
+        for (let x = m.a; x < m.a + m.w; x++) { top[x] = m.low + m.h; owner[x] = i; }
+        return {top, owner, boxes: [...m.st.boxes, {x: m.a, w: m.w, y: m.low, h: m.h}], cost: m.cost};
+      });
+    }
+    return beam.map(st => ({...st, unit, px}));
+  };
+  // A finished mosaic: the last tiles reach the bottom when their crop allows, then its score (lower is better).
+  const photoScore = (st, ar, cols) => {
+    const {boxes, top, unit, px} = st, H = Math.max(...top);
+    boxes.forEach((box, i) => {
+      const end = box.y + box.h, r = px(box.w) / ((H - box.y) * unit - GAP);
+      if (end < H && r >= ar[i] / PSPAN && top.slice(box.x, box.x + box.w).every(t => t === end)) {
+        box.h = H - box.y;
+        for (let c = box.x; c < box.x + box.w; c++) top[c] = H;
+      }
+    });
+    let joints = 0;
+    for (const p of boxes) for (const q of boxes) {
+      if (q.y !== p.y + p.h || q.x >= p.x + p.w || p.x >= q.x + q.w) continue;
+      if (q.x === p.x && p.x > 0) joints++;
+      if (q.x + q.w === p.x + p.w && p.x + p.w < cols) joints++;
+    }
+    const longest = (lines, size, cross, span) => {
+      let most = 0;
+      for (let l = 1; l < lines; l++) {
+        const cover = boxes.filter(box => cross(box, l)).map(span).sort((p, q) => p[0] - q[0]);
+        let at = 0;
+        for (const [s0, s1] of cover) { most = Math.max(most, s0 - at); at = Math.max(at, s1); }
+        most = Math.max(most, size - at);
+      }
+      return most / size;
+    };
+    const down = longest(cols, H, (box, x) => box.x < x && x < box.x + box.w, box => [box.y, box.y + box.h]);
+    const across = longest(H, cols, (box, y) => box.y < y && y < box.y + box.h, box => [box.x, box.x + box.w]);
+    return straight(boxes, cols) * 1000 + 40 * down + 5 * across + 0.5 * joints
+      + 2 * top.reduce((sum, t) => sum + H - t, 0) / cols + st.cost;
+  };
+  const photoLayout = grid => {
+    const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat).filter(x => x > 0);
+    const cols = tracks.length, colW = tracks[0];
+    if (!cols || !colW) return;
+    const cells = [...grid.querySelectorAll('.thumbnail-item')].map(t => childOf(grid, t)).filter(Boolean);
+    const data = document.querySelector('.tile-sizes')?.dataset || {};
+    const size = (data.sizes || '').split(','), given = (data.ratios || '').split(',').map(parseFloat);
+    const ar = cells.map((c, i) => {
+      const m = c.querySelector('img, video'), w = m && (m.naturalWidth || m.videoWidth), h = m && (m.naturalHeight || m.videoHeight);
+      const r = given.length === cells.length && given[i] > 0 ? given[i] : w && h ? w / h : 4 / 3;
+      return Math.min(2.2, Math.max(0.45, r));
+    });
+    let best = null;
+    for (let k = 0; k < 24; k++) {  // 24 searches (fixed seeds)
+      for (const st of photoBeam(ar, size, cols, colW, k)) {
+        st.score = photoScore(st, ar, cols);
+        if (!best || st.score < best.score) best = st;
+      }
+    }
+    if (!best) return;
+    cells.forEach((cell, i) => {  // page order: the search placed them in reading order
+      const b = best.boxes[i];
+      cell.style.gridColumn = `${b.x + 1} / span ${b.w}`;
+      cell.style.gridRow = `${b.y + 1} / span ${b.h}`;
+    });
+  };
   // Laid out again only when something it reads changed (the gallery's width, its tiles, their pictures' sizes): the
   // signature check keeps it from running on every update of the page (the progress line redraws every second).
   const signature = grid => grid.clientWidth + '|' + [...grid.querySelectorAll('.thumbnail-item img, .thumbnail-item video')]
@@ -512,9 +659,10 @@ HEAD = """
       watch(grid);
       loops(grid);
       const sig = signature(grid);
+      const photo = !!grid.closest('.photo-mosaic');
       const placed = [...grid.children].every(c => c.style.gridRow);  // tiles re-rendered by Gradio lose their place
       if (done.get(grid) === sig && placed) return;
-      try { layout(grid); } catch (err) { console.warn('example mosaic', err); }
+      try { (photo ? photoLayout : layout)(grid); } catch (err) { console.warn('example mosaic', err); }
       done.set(grid, sig);
     });
   };

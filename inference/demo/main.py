@@ -103,6 +103,11 @@ def main(page):
     p.add_argument("--fill-cache", action="store_true", help="compute the missing example results in the background "
                    "while the demo runs (requests wait for the example in progress)")
     args = state.ARGS = p.parse_args()
+    if not args.links:  # the "Demos:" row: our two online demos, the one of this page's model highlighted (as on the Spaces)
+        me = {"minimax_h3_ref2va": "H3 Ref2VA", "minimax_h3_image": "H3 Image"}.get(name)
+        args.links = ",".join(f"{k}=self" if k == me else f"{k}={url}" for k, url in (
+            ("H3 Ref2VA", "https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"),
+            ("H3 Image", "https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image")))
     if name == "h3_flash_ref2va":
         STEPS["flash"] = args.steps  # the live progress bar's count before the first run
     # First launch: the FP8 VLM (already converted, so the 66 GB bf16 one is neither downloaded nor read into CPU

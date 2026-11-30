@@ -21,7 +21,7 @@ from .settings import (IMAGE_STRATEGIES, STRATEGIES, STRATEGY_NOTES, THRESHOLDS,
                        codec_defaults, codec_view)
 from .state import EXAMPLE_KEYS, NAME, PAGES, VIEW
 from .stats import stats_summary
-from .style import ICONS, INTRO, PAPER, SUMMARY
+from .style import ICONS, INTRO, PAPER, SUMMARY, SUMMARY_IMAGE
 
 SIZES_IMAGE = ["2048 x 2048", "1536 x 1536", "1024 x 1024", "1536 x 2720", "2720 x 1536", "first picture's aspect"]
 
@@ -50,7 +50,22 @@ def examples_gallery(demo, name, inputs, outputs, last, run_event):
     by_label = {label: i for i, (_, label, _) in enumerate(rows)}
     gallery = gr.Gallery(gallery_items(name, rows), label="Examples: click one to load it with its result; Generate "
                          "runs it again", columns=6, height="auto", allow_preview=False, object_fit="cover",
-                         show_label=True, elem_classes="examples")
+                         show_label=True,
+                         elem_classes=["examples"] + ([] if name in state.VIDEO_MODELS else ["photo-mosaic"]))
+    if name not in state.VIDEO_MODELS:  # for the picture mosaic (style.py): each example's "tile" (large / small) and its
+        # thumbnail's width / height, so the mosaic is laid out at once and does not move while the pictures load
+        from PIL import Image
+
+        def ratio(path):
+            try:
+                with Image.open(path) as image:
+                    return f"{image.width / image.height:.3f}"
+            except Exception:  # a moving thumbnail or a missing file: the browser's own size is used
+                return ""
+        sizes = ",".join(h.escape(str(spec.get("tile", ""))) for _, spec in page_examples(name))
+        ratios = ",".join(ratio(item) for item, _ in gallery_items(name, rows))
+        gr.HTML(f'<div class="tile-sizes" data-sizes="{sizes}" data-ratios="{ratios}"></div>', elem_classes="tile-sizes-block",
+                padding=False)
     demo.load(lambda: gallery_items(name, rows), None, gallery)  # results computed since the start show on a reload
     empty = (gr.update(value=None, label=NAME["student"]), gr.update(value=None, label=NAME["released"]), "")
     keep = [gr.update()] * (len(inputs) + len(outputs) + 1)  # a click that names no example: the page stays as it is
@@ -124,10 +139,10 @@ def result_area(kind, view):
     chevron = lambda d: (f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d}" fill="none" stroke="currentColor" '
                          'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>')
     gr.HTML(f'<div class="car-nav" data-target="carousel-{kind}">'
-            f'<button class="car-arrow" data-step="-1" aria-label="previous page">{chevron("M15 5l-7 7 7 7")}</button>'
+            f'<span class="car-pages"><button class="car-arrow" data-step="-1" aria-label="previous page">{chevron("M15 5l-7 7 7 7")}</button>'
             f'<button class="car-tab ours on" data-go="0"><span class="car-dot"></span>Student (CodecOPSD)</button>'
             f'<button class="car-tab teacher" data-go="1"><span class="car-dot"></span>Teacher (every token)</button>'
-            f'<button class="car-arrow" data-step="1" aria-label="next page">{chevron("M9 5l7 7-7 7")}</button>'
+            f'<button class="car-arrow" data-step="1" aria-label="next page">{chevron("M9 5l7 7-7 7")}</button></span>'
             f'<button class="car-side" aria-pressed="false">Side by Side</button></div>',
             padding=False)
     info = gr.Markdown(elem_classes="core-info")
@@ -155,7 +170,7 @@ def intro_html():
     repo = (f'<a href="{h.escape(code, quote=True)}" target="_blank" rel="noopener">GitHub repo</a>' if code
             else "GitHub repo")
     return (INTRO + f'<div class="hdr-links">{"".join(links)}</div>'
-            + f'<p class="intro-line">{"<br>".join(h.escape(line) for line in SUMMARY.split(chr(10)))}</p>'
+            + f'<p class="intro-line">{"<br>".join(h.escape(line) for line in (SUMMARY if state.PAGE["model"] in state.VIDEO_MODELS else SUMMARY_IMAGE).split(chr(10)))}</p>'
             + f'<p class="page-head"><b>{linked(state.PAGE["heading"])}</b></p>'
             + f'<p class="star-line">⭐ <b>If you like CodecOPSD, please help ⭐⭐star⭐⭐ the {repo}. Thanks!</b> 🤗</p>'
             + f'<div class="hdr-demos"><span class="hdr-demos-label">Demos:</span>{"".join(demos)}</div></div>')

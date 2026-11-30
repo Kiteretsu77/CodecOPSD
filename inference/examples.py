@@ -29,10 +29,11 @@ def example_folder(name):
 def examples_of(name, chosen=None):
     """[(folder, example.json)] of the examples of `name`: every folder of assets/examples/<name>/ in their "order"
     (without those marked "demo": false, which only the command line runs), or the folders `chosen`, in that order."""
-    def order(folder):  # the homepage gallery cases ("gallery": true) first, then "order", else the place in EXAMPLE_NAMES
+    def order(folder):  # "rank" (the page's order, 1, 2, ...; the first four make the first row) first, then the
+        # homepage gallery cases ("gallery": true), then "order", else the place in EXAMPLE_NAMES
         spec = json.loads((folder / "example.json").read_text()) if (folder / "example.json").exists() else {}
         place = spec.get("order", list(EXAMPLE_NAMES).index(folder.name) if folder.name in EXAMPLE_NAMES else 999)
-        return not spec.get("gallery", False), place, folder.name
+        return spec.get("rank", 999), not spec.get("gallery", False), place, folder.name
     folders = ([EXAMPLES / example_folder(name) / ex for ex in chosen] if chosen is not None
                else sorted((EXAMPLES / example_folder(name)).glob("*"), key=order))
     out = []

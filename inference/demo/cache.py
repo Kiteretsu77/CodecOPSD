@@ -152,9 +152,14 @@ def stored_run(meta, who, d):
     and for Ours its reference views. A stored out-of-memory run has no file."""
     if meta[who].get("oom"):
         return dict(meta[who])
-    return {**meta[who], "gpu": meta[who].get("gpu") or meta.get("gpu", ""),
-            "result": str(d / meta[who].get("display", meta[who]["file"])),
-            **({"refs": stored_refs(meta, d)} if who == "student" else {})}
+    run = {**meta[who], "gpu": meta[who].get("gpu") or meta.get("gpu", ""),
+           "result": str(d / meta[who].get("display", meta[who]["file"])),
+           **({"refs": stored_refs(meta, d)} if who == "student" else {})}
+    full = d / meta[who]["file"]  # a picture's full-size file gives the output's size (shown with its label)
+    if full.suffix.lower() in (".png", ".jpg") and full.exists():
+        with Image.open(full) as image:
+            run["size"] = (image.height, image.width)
+    return run
 
 
 def store(name, ex, who, run):
@@ -204,6 +209,17 @@ def store(name, ex, who, run):
     print(f"[cache] stored {name} {ex} {who}: denoise {meta[who]['denoise']:.1f} s", flush=True)
 
 
+def canvas_note(height, width):
+    """', generated at H x W' when a picture of this output size is generated on a larger canvas (below 2048 x 2048
+    pixels or off the 32 px grid: the pipeline then resizes it back to the output size), else ''."""
+    from codecopsd.pipelines.minimax_h3_image.pipeline_minimax_h3_image import CONFIG
+    from diffusers.modular_pipelines.minimax_h3_image.before_denoise import get_image_canvas_size
+
+    height, width = int(height), int(width)
+    canvas = get_image_canvas_size(height, width, CONFIG["canvas"]["min_area"], CONFIG["canvas"]["multiple"])
+    return f", generated at {canvas[0]} x {canvas[1]}" if tuple(canvas) != (height, width) else ""
+
+
 def example_setting(name, ex, d, meta):
     """(output size [video: and frames] with where the references come from (example.json "source";
     assets/examples/SOURCES.md has every file), the codec pruning setting of Ours) of an example's stored results."""
@@ -221,8 +237,11 @@ def example_setting(name, ex, d, meta):
         f = d / meta.get(who, {}).get("file", "")
         if f.suffix in (".png", ".jpg") and f.exists():
             with Image.open(f) as image:
-                return f"output {image.height} x {image.width}{src}", ours
-    return (f"output {flag_values(a, '--height')[0]} x {flag_values(a, '--width')[0]}{src}" if "--height" in a else None), ours
+                return f"output {image.height} x {image.width}{canvas_note(image.height, image.width)}{src}", ours
+    if "--height" not in a:
+        return None, ours
+    h, w = flag_values(a, "--height")[0], flag_values(a, "--width")[0]
+    return f"output {h} x {w}{canvas_note(h, w)}{src}", ours
 
 
 def cached(name, ex):

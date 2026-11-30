@@ -44,7 +44,9 @@ def outputs_of(runs, order, refs=None, extra=(), stored=(), model=None, setting=
         if w in oom:
             labels[w] = f"{NAME[w]} · out of GPU memory within the {budget_gib():g} GB budget"
         elif w in runs:
-            labels[w] = NAME[w] + (" · precomputed" if w in stored else "")
+            size = runs[w].get("size")  # a picture's output size (`requests`, `cache.stored_run`): it changes per request
+            labels[w] = (NAME[w] + (" · precomputed" if w in stored else "")
+                         + (f" · output {size[0]} x {size[1]}" if size else ""))
         elif w in pending:
             labels[w] = NAME[w] + (" · running" if w == pending[0] else " · next")
         elif w in elsewhere:

@@ -1,5 +1,6 @@
 {
  "label": "Depth map + a dog photo: 2 pictures",
+ "rank": 50,
  "order": 22,
  "source": "pictures generated (depth map from a generated photo)",
  "args": [

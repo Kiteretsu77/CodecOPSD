@@ -1,5 +1,6 @@
 {
  "label": "Replace the circled object: 2 pictures",
+ "rank": 42,
  "order": 13,
  "source": "pictures generated (red circle drawn)",
  "args": [

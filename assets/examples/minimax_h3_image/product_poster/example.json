@@ -1,5 +1,7 @@
 {
  "label": "Summer poster from product photos: 4 pictures",
+ "rank": 2,
+ "tile": "large",
  "order": 5,
  "source": "pictures generated with MiniMax-H3-Image",
  "args": [
