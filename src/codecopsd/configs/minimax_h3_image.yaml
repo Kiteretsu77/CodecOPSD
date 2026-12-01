@@ -23,6 +23,6 @@ references:
                                    # the nearer bound, multiples of 32; encoded at its own size, posterior sampled
   vision_short_edge: [1024, 1024]  # the text encoder copy: short edge 1024
   noise_t: 0.999            # every reference row is noised to t = 0.999 (t = 1 - sigma) and held there
-  gaze_kind: image          # CodecOPSD: the codec gazer reads the VAE copy cut to whole 32 px tokens (codec_gazer.yaml
-                            # `image`); the student's text encoder reads the gazed vision tokens at the picture threshold
+  prune_kind: image         # CodecOPSD: codec pruning reads the VAE copy cut to whole 32 px tokens (codec_pruning.yaml
+                            # `image`); the student's text encoder reads the kept vision tokens at the picture threshold
                             # scale the LoRA was trained with (its metadata)

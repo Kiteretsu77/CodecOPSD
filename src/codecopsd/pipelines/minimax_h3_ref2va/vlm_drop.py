@@ -6,11 +6,11 @@ Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
 Codec pruning is a contribution of this paper; please cite it if you use, modify, or port this code.
 
-VLM drop: the CodecOPSD student's text encoder reads only the vision tokens of its references that the codec gazer keeps.
+VLM drop: the CodecOPSD student's text encoder reads only the vision tokens of its references that codec pruning keeps.
 
 The text encoder sees the same reference pixels as the VAE, and after its 2 x 2 merge one vision token covers 32 x 32 pixels,
-like one MiniMax-H3 token. So the gazer's mask of a reference (`codecopsd.codec_gazer.Gaze.vlm_keep`, on the H3 token grid)
-is carried over to its vision tokens instead of gazing again:
+like one MiniMax-H3 token. So the codec pruning mask of a reference (`codecopsd.codec_pruning.PruneMasks.vlm_keep`, on the H3 token grid)
+is carried over to its vision tokens instead of pruning again:
 
 - picture: the H3 grid is resampled onto the text encoder's merged grid; a vision token is kept when any H3 token it overlaps
   is kept (one to one when the grids agree);
@@ -28,7 +28,7 @@ from contextlib import contextmanager
 
 import torch
 
-from ...codec_gazer import MINIMAX_H3, frame_groups
+from ...codec_pruning import MINIMAX_H3, frame_groups
 
 
 def sampled_frames(num_frames, fps, sample_fps):
@@ -53,7 +53,7 @@ def _or_resize(keep, height, width):
 
 def vision_token_keep(references, vlm_keeps, vision_inputs, processor, fps, sample_fps, grid=MINIMAX_H3):
     """bool over every vision token of the presentation, in its order (references in prompt order, a video block by
-    block), from the references' text encoder masks (`Gaze.vlm_keep`, H3 token grid).
+    block), from the references' text encoder masks (`PruneMasks.vlm_keep`, H3 token grid).
 
     Args:
         references: the normalized references (diffusers MiniMax-H3 references), in prompt order.

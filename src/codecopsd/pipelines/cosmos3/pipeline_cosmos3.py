@@ -8,7 +8,7 @@ Cosmos 3 (Nano) with a CodecOPSD student condition LoRA: control -> video transf
 four at once), image -> video, video continuation, video -> audio and robot inverse dynamics (DROID, video -> actions).
 
 The released diffusers `Cosmos3OmniModularPipeline` runs every task unchanged; the student only changes what the
-transformer reads (`Cosmos3CodecOPSDTransformer`): the condition tokens the codec gazer keeps, with the condition LoRA on them.
+transformer reads (`Cosmos3CodecOPSDTransformer`): the condition tokens codec pruning keeps, with the condition LoRA on them.
 Inverse dynamics runs an exact fast path by default (`fast`).
 """
 
@@ -32,7 +32,7 @@ from PIL import Image
 from safetensors import safe_open
 from safetensors.torch import load_file
 
-from ...codec_gazer import COSMOS3, submit_gaze
+from ...codec_pruning import COSMOS3, submit_prune
 from ...configs import load
 from ...models import Cosmos3CodecOPSDTransformer
 
@@ -181,9 +181,9 @@ class Cosmos3CodecOPSDPipeline:
     r"""Cosmos 3 (Nano) for the five CodecOPSD tasks, with a CodecOPSD student condition LoRA.
 
     The CodecOPSD student is one LoRA on the condition rows of the released transformer, distilled on-policy from the released
-    model on only the condition tokens the codec gazer keeps: the control videos of a transfer, the given image / frames
+    model on only the condition tokens codec pruning keeps: the control videos of a transfer, the given image / frames
     of image -> video and continuation, the input video of video -> audio and inverse dynamics. Without a LoRA (or with
-    `gaze=False` and `lora=False`) this is the released model (the teacher).
+    `prune=False` and `lora=False`) this is the released model (the teacher).
     """
 
     def __init__(self, pipe):
@@ -227,7 +227,7 @@ class Cosmos3CodecOPSDPipeline:
     def prepare(self, task, prompt, *, controls=None, image=None, video=None, num_frames=None, height=None, width=None,
                 fps=None, given_latent_frames=None, seed=0, num_inference_steps=None, guidance_scale=None,
                 control_guidance=None, negative_prompt=None):
-        """The released pipeline's call arguments for one request, and the condition videos the codec gazer reads.
+        """The released pipeline's call arguments for one request, and the condition videos codec pruning reads.
 
         Args:
             task: "transfer", "i2v", "continuation", "v2a" or "id_droid".
@@ -246,14 +246,14 @@ class Cosmos3CodecOPSDPipeline:
 
         Returns:
             dict: "kwargs" (the released call), "conditions" (uint8 [T, H, W, 3] per clean block, in packing order),
-            "kinds" (codec gazer kind of each), "blocks" (number of latent frames of each), and the resolved settings.
+            "kinds" (codec pruning kind of each), "blocks" (number of latent frames of each), and the resolved settings.
         """
         if task not in TASKS:
             raise ValueError(f"task {task!r} not in {TASKS}")
         family = FAMILY[task]
         steps = num_inference_steps or CONFIG["num_inference_steps"][family]
         guidance = CONFIG["guidance_scale"][family] if guidance_scale is None else guidance_scale
-        kinds = CONFIG["gaze_kinds"]
+        kinds = CONFIG["prune_kinds"]
         if task == "transfer":
             if not controls or set(controls) - set(CONTROLS):
                 raise ValueError(f"transfer needs controls among {CONTROLS}, got {list(controls or {})}")
@@ -272,7 +272,7 @@ class Cosmos3CodecOPSDPipeline:
             kwargs = dict(control_videos={h: [Image.fromarray(f) for f in c] for h, c in zip(hints, conditions)},
                           control_guidance=1.0 + (cg - 1.0) / guidance if guidance > 1.0 else cg,
                           num_video_frames_per_chunk=num_frames, num_conditional_frames=0)
-            gaze_kinds = [kinds[h] for h in hints]
+            prune_kinds = [kinds[h] for h in hints]
         elif task == "id_droid":
             c = CONFIG["id_droid"]
             frames, _ = read_frames(video)
@@ -283,7 +283,7 @@ class Cosmos3CodecOPSDPipeline:
             kwargs = dict(action=CosmosActionCondition(
                 mode="inverse_dynamics", chunk_size=c["chunk"], domain_name="droid_lerobot", resolution_tier=480,
                 video=[Image.fromarray(f) for f in conditions[0]], view_point="concat_view"), use_system_prompt=False)
-            gaze_kinds = [kinds["video"]]
+            prune_kinds = [kinds["video"]]
         else:
             frames, src_fps = read_frames(image if task == "i2v" else video)
             fps = fps or src_fps or 24.0
@@ -311,7 +311,7 @@ class Cosmos3CodecOPSDPipeline:
                               enable_sound=True, output=["videos", "sound", "sampling_rate"])
             conditions = [given]
             kwargs.update(add_resolution_template=False, add_duration_template=False)
-            gaze_kinds = [kinds["video"]]
+            prune_kinds = [kinds["video"]]
         if task != "id_droid":  # inverse dynamics: the pipeline takes the size and length from the action video
             if negative_prompt is None:
                 negative_prompt = negative_text(num_frames, fps, height, width)
@@ -322,7 +322,7 @@ class Cosmos3CodecOPSDPipeline:
                       fps=float(fps), num_inference_steps=steps, guidance_scale=guidance,
                       generator=torch.Generator(self.device).manual_seed(seed))
         kwargs.setdefault("output", "action" if task == "id_droid" else "videos")
-        return dict(task=task, kwargs=kwargs, conditions=conditions, kinds=gaze_kinds, height=height, width=width,
+        return dict(task=task, kwargs=kwargs, conditions=conditions, kinds=prune_kinds, height=height, width=width,
                     num_frames=num_frames, fps=float(fps), num_inference_steps=steps, guidance_scale=guidance, seed=seed)
 
     def _scheduler(self):
@@ -330,10 +330,10 @@ class Cosmos3CodecOPSDPipeline:
         self.pipe.scheduler = UniPCMultistepScheduler.from_config(
             self.pipe.scheduler.config, flow_shift=CONFIG["flow_shift"], use_karras_sigmas=False)
 
-    def submit_gazes(self, pool, request, keep_last_given=None):
-        """Futures of the codec gazer masks of a `prepare`d request (one per clean block, on the token grid), computed in
+    def submit_prunes(self, pool, request, keep_last_given=None):
+        """Futures of codec pruning masks of a `prepare`d request (one per clean block, on the token grid), computed in
         `pool`'s threads. continuation with `keep_last_given`: the last given latent frame is kept whole."""
-        futures = [submit_gaze(pool, torch.from_numpy(c).permute(0, 3, 1, 2), kind, COSMOS3)
+        futures = [submit_prune(pool, torch.from_numpy(c).permute(0, 3, 1, 2), kind, COSMOS3)
                    for c, kind in zip(request["conditions"], request["kinds"])]
         keep_last = CONFIG["continuation"]["keep_last_given"] if keep_last_given is None else keep_last_given
 
@@ -347,11 +347,11 @@ class Cosmos3CodecOPSDPipeline:
     # ------------------------------------------------------------------ inference
 
     @torch.no_grad()
-    def __call__(self, task, prompt, *, gaze=None, lora=True, keep_last_given=None, fast=None, **inputs):
+    def __call__(self, task, prompt, *, prune=None, lora=True, keep_last_given=None, fast=None, **inputs):
         """Run one request (arguments: `prepare`).
 
         Args:
-            gaze: give the student only the condition tokens the codec gazer keeps (default: with a loaded LoRA).
+            prune: give the student only the condition tokens codec pruning keeps (default: with a loaded LoRA).
             lora: use the loaded condition LoRA (False: the released model).
             keep_last_given: continuation: keep the last given latent frame whole (default: configs/cosmos3.yaml).
             fast: inverse dynamics: the exact fast path (default True: bit-identical actions, teacher and student
@@ -360,11 +360,11 @@ class Cosmos3CodecOPSDPipeline:
 
         Returns:
             dict: the released pipeline's outputs ("videos" [1, 3, T, H, W] in [0, 1], "sound" + "sampling_rate" for
-            v2a, "action" for id_droid), "masks" (the gazer masks, when gazed), "condition_tokens" / "kept_tokens",
-            "seconds".
+            v2a, "action" for id_droid), "masks" (the codec pruning masks, when pruned), "condition_tokens" /
+            "kept_tokens", "seconds".
         """
         has_lora = hasattr(self, "condition_lora_metadata")
-        gaze = has_lora if gaze is None else gaze
+        prune = has_lora if prune is None else prune
         fast = task == "id_droid" if fast is None else fast
         if fast and task != "id_droid":
             raise NotImplementedError("the fast path runs inverse dynamics (id_droid) only")
@@ -376,7 +376,7 @@ class Cosmos3CodecOPSDPipeline:
         tr = self.transformer
         tr.set_condition_lora_enabled(lora and has_lora)
         with ThreadPoolExecutor(max(1, len(request["conditions"]))) as pool:
-            masks = self.submit_gazes(pool, request, keep_last_given) if gaze else None
+            masks = self.submit_prunes(pool, request, keep_last_given) if prune else None
             tr.condition_masks = masks
             try:
                 with contextlib.ExitStack() as stack:
@@ -389,7 +389,7 @@ class Cosmos3CodecOPSDPipeline:
                     output_type = "pt" if task != "id_droid" else "latent" if fast else None
                     extra = {} if output_type is None else {"output_type": output_type}
                     out = self.pipe(**request["kwargs"], **extra)
-                masks = tr.condition_masks if gaze else None
+                masks = tr.condition_masks if prune else None
             finally:
                 tr.condition_masks = None
                 tr.set_condition_lora_enabled(True)

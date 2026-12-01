@@ -1,0 +1,367 @@
+{
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "setting": "the extreme page's defaults: --dit pih3 (4 steps), --sage2 on, the 32 GB plan, each example at its own size",
+ "note": "seconds of one request each, model loading excluded: total = the whole request, denoise = the transformer's steps; student = Ours (CodecOPSD), released = the Teacher (every token)",
+ "examples": {
+  "anime_karate_gallery": {
+   "student": {
+    "denoise": 20.57832209789194,
+    "total": 31.050350937992334
+   },
+   "released": {
+    "denoise": 61.89672893821262,
+    "total": 72.27054425794631
+   }
+  },
+  "anime_skater": {
+   "student": {
+    "denoise": 23.38474834524095,
+    "total": 33.32562429481186
+   },
+   "released": {
+    "denoise": 53.613852258073166,
+    "total": 65.80418476299383
+   }
+  },
+  "aurora_fox": {
+   "student": {
+    "denoise": 22.160839471966028,
+    "total": 29.432209464954212
+   },
+   "released": {
+    "denoise": 37.19439959176816,
+    "total": 46.430204685078934
+   }
+  },
+  "bait_ball_dive": {
+   "student": {
+    "denoise": 20.160874617751688,
+    "total": 27.356504081981257
+   },
+   "released": {
+    "denoise": 36.65642501693219,
+    "total": 45.8251299879048
+   }
+  },
+  "balloon_liftoff": {
+   "student": {
+    "denoise": 18.970919808372855,
+    "total": 29.42170560080558
+   },
+   "released": {
+    "denoise": 36.803699312964454,
+    "total": 46.70889364485629
+   }
+  },
+  "blanket": {
+   "student": {
+    "denoise": 34.04550030711107,
+    "total": 47.574634497985244
+   },
+   "released": {
+    "denoise": 88.62245243799407,
+    "total": 104.68270021298667
+   }
+  },
+  "canyon_fpv_ride": {
+   "student": {
+    "denoise": 23.20350281218998,
+    "total": 32.51612756983377
+   },
+   "released": {
+    "denoise": 32.75483551202342,
+    "total": 41.3774948369246
+   }
+  },
+  "citydrone": {
+   "student": {
+    "denoise": 24.055945211090147,
+    "total": 34.07046565692872
+   },
+   "released": {
+    "denoise": 39.33229575888254,
+    "total": 48.94015198107809
+   }
+  },
+  "crash_zoom": {
+   "student": {
+    "denoise": 26.639483666978776,
+    "total": 33.95018856693059
+   },
+   "released": {
+    "denoise": 38.90907122613862,
+    "total": 47.864007228054106
+   }
+  },
+  "cyclist_coast_v2": {
+   "student": {
+    "denoise": 25.31887878011912,
+    "total": 32.875421590870246
+   },
+   "released": {
+    "denoise": 35.700447438750416,
+    "total": 44.14441676205024
+   }
+  },
+  "depth_horse": {
+   "student": {
+    "denoise": 24.533513250062242,
+    "total": 36.03914524288848
+   },
+   "released": {
+    "denoise": 61.4843602492474,
+    "total": 71.88673108490184
+   }
+  },
+  "eagle_hunter": {
+   "student": {
+    "denoise": 21.674550851108506,
+    "total": 32.90413189213723
+   },
+   "released": {
+    "denoise": 40.6315315309912,
+    "total": 51.11246670014225
+   }
+  },
+  "fireworks_river": {
+   "student": {
+    "denoise": 18.28113600402139,
+    "total": 26.68844551499933
+   },
+   "released": {
+    "denoise": 34.075195679906756,
+    "total": 42.589404535945505
+   }
+  },
+  "fjord_breach": {
+   "student": {
+    "denoise": 20.696077766129747,
+    "total": 31.382205337053165
+   },
+   "released": {
+    "denoise": 37.85269483784214,
+    "total": 47.62897122907452
+   }
+  },
+  "fountain_serenade": {
+   "student": {
+    "denoise": 25.911045585293323,
+    "total": 34.4500035289675
+   },
+   "released": {
+    "denoise": 73.3601953490288,
+    "total": 84.67074331297772
+   }
+  },
+  "frozen_lake_spin": {
+   "student": {
+    "denoise": 26.3761613171082,
+    "total": 35.067774571012706
+   },
+   "released": {
+    "denoise": 73.45831613201881,
+    "total": 84.22865404200274
+   }
+  },
+  "garden_fetch": {
+   "student": {
+    "denoise": 16.185253043891862,
+    "total": 25.070127330021933
+   },
+   "released": {
+    "denoise": 23.59298332571052,
+    "total": 32.75754929613322
+   }
+  },
+  "gas_station_vlog": {
+   "student": {
+    "denoise": 109.55665833700914,
+    "total": 126.47655691800173
+   },
+   "released": {
+    "denoise": 216.04218599101296,
+    "total": 236.6517599800136
+   }
+  },
+  "glowing_tide": {
+   "student": {
+    "denoise": 20.667437877040356,
+    "total": 30.81337272003293
+   },
+   "released": {
+    "denoise": 36.67579479585402,
+    "total": 45.956184482900426
+   }
+  },
+  "golden_firefly_stag": {
+   "student": {
+    "denoise": 23.71849438501522,
+    "total": 31.819244666025043
+   },
+   "released": {
+    "denoise": 40.53482966008596,
+    "total": 51.400784275028855
+   }
+  },
+  "harbour_fireworks": {
+   "student": {
+    "denoise": 21.145966147771105,
+    "total": 32.01157833193429
+   },
+   "released": {
+    "denoise": 36.63542714715004,
+    "total": 45.54333338094875
+   }
+  },
+  "jelly_rider": {
+   "student": {
+    "denoise": 25.385732635622844,
+    "total": 38.1221578149125
+   },
+   "released": {
+    "denoise": 87.52999182697386,
+    "total": 100.16534747899277
+   }
+  },
+  "knight_dog_walk": {
+   "student": {
+    "denoise": 15.094575798604637,
+    "total": 24.007084261858836
+   },
+   "released": {
+    "denoise": 32.27193376910873,
+    "total": 40.284515128005296
+   }
+  },
+  "lineart_hair": {
+   "student": {
+    "denoise": 12.959123129956424,
+    "total": 20.024976760847494
+   },
+   "released": {
+    "denoise": 14.452382321935147,
+    "total": 21.434472176013514
+   }
+  },
+  "lipstick_recast": {
+   "student": {
+    "denoise": 17.853040584828705,
+    "total": 24.26276891794987
+   },
+   "released": {
+    "denoise": 29.196444724919274,
+    "total": 37.12451180489734
+   }
+  },
+  "masked_carnival_trio": {
+   "student": {
+    "denoise": 26.021471581188962,
+    "total": 41.929175954079255
+   },
+   "released": {
+    "denoise": 135.76967599301133,
+    "total": 150.72643953899387
+   }
+  },
+  "ovb_mr2v_content_motion_001": {
+   "student": {
+    "denoise": 19.790573777863756,
+    "total": 27.51335280900821
+   },
+   "released": {
+    "denoise": 40.77151877596043,
+    "total": 50.44700974691659
+   }
+  },
+  "qinglong": {
+   "student": {
+    "denoise": 79.79671222693287,
+    "total": 105.99495394085534
+   },
+   "released": {
+    "denoise": 322.6395196468802,
+    "total": 356.11290205002297
+   }
+  },
+  "rainy_bakery_next_shot": {
+   "student": {
+    "denoise": 12.706971012754366,
+    "total": 20.199723672121763
+   },
+   "released": {
+    "denoise": 28.18576601683162,
+    "total": 34.76297702291049
+   }
+  },
+  "rally_ford_splash": {
+   "student": {
+    "denoise": 20.856593792093918,
+    "total": 31.07759760506451
+   },
+   "released": {
+    "denoise": 38.20496953395195,
+    "total": 46.73536976799369
+   }
+  },
+  "river_lanterns": {
+   "student": {
+    "denoise": 18.64032181398943,
+    "total": 28.01493726996705
+   },
+   "released": {
+    "denoise": 36.25880246097222,
+    "total": 45.984312211861834
+   }
+  },
+  "river_stampede": {
+   "student": {
+    "denoise": 20.107747218105942,
+    "total": 29.596420185174793
+   },
+   "released": {
+    "denoise": 36.83863367699087,
+    "total": 46.5634976150468
+   }
+  },
+  "sakura_shrine": {
+   "student": {
+    "denoise": 20.26751574804075,
+    "total": 30.264311781153083
+   },
+   "released": {
+    "denoise": 36.78953585890122,
+    "total": 45.946765570901334
+   }
+  },
+  "sandstorm_caravan": {
+   "student": {
+    "denoise": 22.528037837939337,
+    "total": 30.19856369495392
+   },
+   "released": {
+    "denoise": 37.1474994989112,
+    "total": 46.70708218985237
+   }
+  },
+  "storm_trawler": {
+   "student": {
+    "denoise": 19.72791813313961,
+    "total": 27.164722833083943
+   },
+   "released": {
+    "denoise": 33.146287351846695,
+    "total": 41.446492843097076
+   }
+  },
+  "supercell_chase": {
+   "student": {
+    "denoise": 24.86441134684719,
+    "total": 32.96483727614395
+   },
+   "released": {
+    "denoise": 73.1769903448876,
+    "total": 84.90519188396866
+   }
+  }
+ }
+}

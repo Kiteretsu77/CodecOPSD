@@ -9,7 +9,7 @@ One-line inference on a bundled example, or on your own inputs (run from the rep
     python inference/generate.py minimax_h3_ref2va                     # MiniMax-H3 Ref2VA, compress mode -> outputs/
     python inference/generate.py minimax_h3_ref2va --mode baseline     # the teacher: every token, 49 calls
     python inference/generate.py minimax_h3_ref2va --mode extreme      # the most aggressive token drop
-    python inference/generate.py h3_flash_ref2va                       # a 12-32 GB GPU: HyperFlow H3 Flash + the same LoRA, 480p
+    python inference/generate.py minimax_h3_ref2va_extreme             # a 12-48 GB GPU: the extreme path, 480p
     python inference/generate.py minimax_h3_image                      # MiniMax-H3-Image, compress mode: line art to a photo
     python inference/generate.py minimax_h3_image --prompt "..." --image a.png --image b.png --out out.png
     python inference/generate.py minimax_h3_ref2va --help              # every flag of a model
@@ -43,14 +43,14 @@ def main(argv=None):
     from inference.examples import ROOT, example_args  # first: `inference` sets the CUDA allocator option before torch
     from inference.load import MODELS
 
-    from codecopsd.download import ensure, ensure_vlm_fp8, lora_path, model_dir
+    from codecopsd.download import ALIASES, ensure, ensure_vlm_fp8, lora_path, model_dir
 
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "cosmos3":  # no bundled examples: every flag given (inference/cli/cosmos3.py)
         return importlib.import_module("inference.cli.cosmos3").main(argv[1:])
-    if not argv or argv[0] not in MODELS:
+    if not argv or ALIASES.get(argv[0], argv[0]) not in MODELS:
         raise SystemExit(__doc__ + f"\nmodels: {', '.join(MODELS)}, cosmos3")
-    name, user = argv[0], argv[1:]
+    name, user = ALIASES.get(argv[0], argv[0]), argv[1:]  # an older key still works (codecopsd.download.ALIASES)
     cfg = MODELS[name]
     cli = importlib.import_module(f"inference.cli.{cfg['cli']}")
     if any(a in ("-h", "--help") for a in user):
@@ -64,8 +64,12 @@ def main(argv=None):
     mode = user[user.index("--mode") + 1] if "--mode" in user else "compress"
     own_inputs = any(a in ("--prompt", "--prompt-file") or a.startswith("--prompt=") for a in user)
     # the VLM the run reads: bf16 for the teacher of --mode baseline or --text-encoder bf16, else FP8 (cli/<model>.py)
-    bf16_vlm = flag_value(user, "--text-encoder", "bf16" if mode == "baseline" else "fp8") == "bf16"
-    if download and "--model" not in user:
+    teacher_vlm = cfg.get("teacher_vlm", "bf16")
+    bf16_vlm = flag_value(user, "--text-encoder", teacher_vlm if mode == "baseline" else "fp8") == "bf16"
+    if download and "--model" not in user and "ensure" in cfg:  # the extreme path: what its --dit reads
+        extreme = importlib.import_module(cfg["ensure"])
+        extreme.ensure(flag_value(user, "--dit", extreme.DEFAULT_DIT), examples=not own_inputs, bf16_vlm=bf16_vlm)
+    elif download and "--model" not in user:
         ensure([name], examples=not own_inputs, bf16_vlm=bf16_vlm)  # first use: the FP8 VLM, the model, the media
     elif download and not bf16_vlm and flag_value(user, "--vlm-fp8") is None:
         ensure_vlm_fp8()  # your own release folder: the FP8 VLM still comes from models/ (cli/<model>.py --vlm-fp8)

@@ -5,8 +5,8 @@ Authors: Boyang Wang, Kevin Blackburn-Matzen, Oindrila Saha, Matheus Gadelha, Ze
 Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
 Loading, shared by the command line and the demos: what each model reads, its pipeline with the CodecOPSD LoRA, and
-where the weights wait between uses (offload). The GPU memory cap is in hardware.py, the memory plans of HyperFlow H3
-Flash in extreme.py.
+where the weights wait between uses (offload). The GPU memory cap is in hardware.py; the extreme path (12 to 48 GB
+GPUs) builds and places its own pipeline (inference/extreme/).
 """
 
 # model: its release folder under models/ (`codecopsd.download.model_dir`; the LoRA: `lora_path(model)`), its command
@@ -14,10 +14,11 @@ Flash in extreme.py.
 MODELS = {
     "minimax_h3_ref2va": dict(release="MiniMax-H3-Ref2VA", cli="minimax_h3_ref2va", example="dog_frisbee", ext=".mp4",
                               label="video (MiniMax H3)"),
-    # HyperFlow H3 Flash in place of the released Ref2VA transformer (12 to 32 GB GPUs): the same LoRA, the video examples
-    "h3_flash_ref2va": dict(release="MiniMax-H3-Ref2VA", cli="minimax_h3_ref2va",
-                            args=["--sampler", "flash", "--steps", "4"],
-                            example="anime_karate", ext=".mp4", label="video (HyperFlow H3 Flash)"),
+    # the extreme path (12 to 48 GB GPUs, inference/extreme/): its own transformers (`--dit`), the same LoRA, the video
+    # examples; `ensure`: the module that downloads what its --dit reads; its Teacher reads the FP8 VLM
+    "minimax_h3_ref2va_extreme": dict(release="MiniMax-H3-Ref2VA", cli="minimax_h3_ref2va_extreme",
+                                      ensure="inference.extreme.dits", teacher_vlm="fp8", example="anime_karate",
+                                      ext=".mp4", label="video (extreme path)"),
     "minimax_h3_image": dict(release="MiniMax-H3-Image", cli="minimax_h3_image", example="lineart_to_photo", ext=".png",
                              label="image (MiniMax H3 Image)"),
 }
@@ -75,7 +76,7 @@ def build_pipeline(name, folder, lora=None, lora_weight_name=None, text_encoder=
     """The pipeline of `name` (a key of MODELS) in CPU memory: the release in `folder`, the CodecOPSD LoRA `lora` when
     given (a .safetensors file, or a Hub repo id with `lora_weight_name`), AdaLN as per-timestep tables.
     `text_encoder`: a key of TEXT_ENCODERS; `sampler` / `sampler_weights`: the Ref2VA sampler and its weights (None:
-    the config's; h3_flash_ref2va always runs "flash"); `shared_text_encoder`: a text encoder already loaded (MiniMax-H3
+    the config's); `shared_text_encoder`: a text encoder already loaded (MiniMax-H3
     and MiniMax-H3-Image ship the same one); `text_encoder_path`: an FP8 VLM folder (`vlm_source`), read instead of
     converting the bf16 release."""
     fp8 = TEXT_ENCODERS[text_encoder]
@@ -86,14 +87,13 @@ def build_pipeline(name, folder, lora=None, lora_weight_name=None, text_encoder=
                                                                      text_encoder_path=text_encoder_path)
     else:
         from codecopsd import MiniMaxH3CodecOPSDPipeline
-        sampler = "flash" if name == "h3_flash_ref2va" else sampler
         kwargs = {"sampler": sampler} if sampler else {}  # default: the config's few-step sampler
         pipe = MiniMaxH3CodecOPSDPipeline.from_minimax_h3(folder, text_encoder_fp8=fp8, text_encoder=shared_text_encoder,
                                                           sampler_weights=sampler_weights,
                                                           text_encoder_path=text_encoder_path, **kwargs)
     if lora:
         pipe.load_condition_lora(lora, lora_weight_name)
-    if hasattr(pipe.transformer, "table_adaln"):  # not HyperFlow H3 Flash, whose AdaLN is 16-dimensional
+    if hasattr(pipe.transformer, "table_adaln"):
         pipe.transformer.table_adaln()  # AdaLN as per-timestep tables, weights in CPU memory: 24 GB less GPU memory, exact
     return pipe
 

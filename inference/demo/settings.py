@@ -10,7 +10,7 @@ release defaults and the values of a bundled example from its command-line flags
 
 import gradio as gr
 
-from codecopsd.codec_gazer.codec import SETTINGS as _GAZER
+from codecopsd.codec_pruning.codec import SETTINGS as _PRUNING
 
 from ..examples import flag_values, flag_values_n
 from .progress import Refused
@@ -26,8 +26,9 @@ from .progress import Refused
 # inside codec pruning and is not shown here.
 
 # Strategy of the reference videos (the pictures always keep the codec's threshold decision):
-#   default   = ours: priority drop of 70 % at 768p and above, 66 % below 768p (`video_drop_default`), or the threshold
-#               decision when it drops more (codec_gazer.yaml select: max);
+#   default   = ours: priority drop that grows linearly with the output area, 66 % at 480 x 832 to 70 % at 768 x 1344
+#               (64.6 % at 320 x 576; `video_drop_default`), or the threshold decision when it drops more
+#               (codec_pruning.yaml select: max);
 #               every threshold at its config value (the panel's fields are hidden and not read)
 #   priority  = priority drop of exactly the slider's share (select: exact); thresholds at their config values
 #   threshold = the threshold decision alone, with the panel's thresholds (videos and pictures)
@@ -35,23 +36,33 @@ from .progress import Refused
 # at default.
 STRATEGIES = [("Default (recommended)", "default"), ("Priority drop", "priority"), ("Threshold", "threshold")]
 STRATEGY_NOTES = {
-    "default": "Priority drop of 66 % below 768p and 70 % at 768p, or the threshold decision when it drops more.",
+    "default": "Priority drop that grows with the output area: 64.6 % at 320p, 66 % at 480p, 70 % at 768p; or the "
+               "threshold decision when it drops more.",
     "priority": "Each reference video drops exactly this share, its least important tokens first.",
     "threshold": "A token is kept when its motion or its residual is above the threshold.",
 }
 IMAGE_STRATEGIES = [("Default (recommended)", "default"), ("Threshold", "threshold")]
 VLM_MODES = [("Threshold x scale (as trained)", "threshold"), ("The VAE tokens' mask (DiT tokens)", "dit"),
              ("Every token (no VLM drop)", "off")]
-VLM_SCALE = 0.25  # codec_gazer.yaml vlm_drop.picture_threshold_scale
-VIDEO_DROP = 0.70  # codec_gazer.yaml priority_drop.video_default, the default at 768p and above
-VIDEO_DROP_LOW = 0.66  # the default below 768p (the page's 480p): fewer tokens per frame, so a little more is kept
-THRESHOLDS = {form: (float(_GAZER[form]["motion_px"]), float(_GAZER[form]["residual"])) for form in ("video", "image")}
+VLM_SCALE = 0.25  # codec_pruning.yaml vlm_drop.picture_threshold_scale
+VIDEO_DROP = 0.70  # codec_pruning.yaml priority_drop.video_default, the default at 768 x 1344 (and without a size)
+VIDEO_DROP_LOW = 0.66  # the default at 480 x 832: fewer tokens per frame, so a little more is kept
+# The default drop is linear in the output area (height x width) through these two points, the area clamped to
+# [320 x 576, 768 x 1344]: 64.6 % at 320 x 576 and below, 70 % at 768 x 1344 and above.
+DROP_AREA_LOW, DROP_AREA_HIGH, DROP_AREA_MIN = 480 * 832, 768 * 1344, 320 * 576  # 399,360, 1,032,192, 184,320 pixels
+THRESHOLDS = {form: (float(_PRUNING[form]["motion_px"]), float(_PRUNING[form]["residual"]))
+              for form in ("video", "image")}
 
 
 def video_drop_default(size=None):
-    """The default priority drop of the reference videos for an output (height, width): 70 % at 768p and above,
-    66 % below (no size: 70 %, the config's value)."""
-    return VIDEO_DROP if size is None or min(map(int, size)) >= 768 else VIDEO_DROP_LOW
+    """The default priority drop of the reference videos for an output (height, width), linear in its area: 66 % at
+    480 x 832, 70 % at 768 x 1344, the area clamped to [320 x 576, 768 x 1344] (so 64.6 % to 70 %). A portrait size
+    gives the same as its landscape twin (same area). No size: 70 %, the config's value. Exact, not rounded."""
+    if size is None:
+        return VIDEO_DROP
+    height, width = map(int, size)
+    t = (min(max(height * width, DROP_AREA_MIN), DROP_AREA_HIGH) - DROP_AREA_LOW) / (DROP_AREA_HIGH - DROP_AREA_LOW)
+    return VIDEO_DROP_LOW * (1 - t) + VIDEO_DROP * t  # this form gives exactly 0.66 and 0.70 at the two points
 
 
 def _positive(value, name, high):
@@ -67,7 +78,7 @@ def _positive(value, name, high):
 
 def parse_codec(strategy, video_drop, video_motion, video_residual, picture_motion, picture_residual, vlm, vlm_scale,
                 video=True, size=None):
-    """The checked codec pruning setting of a request: dict(video_drop=pipeline argument, overrides=gaze_overrides,
+    """The checked codec pruning setting of a request: dict(video_drop=pipeline argument, overrides=prune_overrides,
     vlm=mode, vlm_scale=float, text=setting line). `video` False: the image page (its strategy is default or
     threshold; the video arguments are not read). `size`: the output (height, width); it sets the default's drop
     (`video_drop_default`)."""
@@ -75,7 +86,7 @@ def parse_codec(strategy, video_drop, video_motion, video_residual, picture_moti
         raise Refused(f"Codec pruning: one of {', '.join(v for _, v in STRATEGIES)} (got {strategy!r}).")
     if vlm not in [v for _, v in VLM_MODES]:
         raise Refused(f"VLM tokens: one of {', '.join(v for _, v in VLM_MODES)} (got {vlm!r}).")
-    if strategy == "default":  # every setting from codec_gazer.yaml, the text encoder's too (its fields are hidden)
+    if strategy == "default":  # every setting from codec_pruning.yaml, the text encoder's too (its fields are hidden)
         vlm = "threshold"
     scale = _positive(vlm_scale, "VLM threshold scale", 1.0) if vlm == "threshold" and strategy != "default" else VLM_SCALE
     out = dict(vlm=vlm, vlm_scale=scale, overrides={}, video_drop=None)
@@ -94,10 +105,11 @@ def parse_codec(strategy, video_drop, video_motion, video_residual, picture_moti
         out["video_drop"] = share = _positive(video_drop, "Drop share", 0.95)
         out["overrides"]["video"] = {"select": "exact"}
         text += [f"reference videos: priority drop of {share:.0%}", "reference pictures: threshold"]
-    else:  # default: everything from codec_gazer.yaml, the video drop by the output size (`video_drop_default`)
+    else:  # default: everything from codec_pruning.yaml, the video drop by the output size (`video_drop_default`)
         if video:
             out["video_drop"] = share = video_drop_default(size)
-            text.append(f"reference videos: default (priority drop of {share:.0%}, or the threshold decision "
+            shown = f"{share * 100:.1f}".removesuffix(".0")  # one decimal where the area gives one: 64.6 %, 66 %
+            text.append(f"reference videos: default (priority drop of {shown}%, or the threshold decision "
                         "when it drops more)")
         text.append("reference pictures: threshold")
     out["overrides"] = out["overrides"] or None

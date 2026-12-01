@@ -32,10 +32,10 @@ therefore reads more of each picture than the DiT, and we observed closer facial
 | `--vlm-drop` | `auto` (`dit`: the VLM reads exactly the DiT's tokens; `off`: every vision token) |
 
 ```python
-from codecopsd.codec_gazer import drop_mask, gaze
+from codecopsd.codec_pruning import drop_mask, prune
 
 dropped = drop_mask(picture)                    # [3, H, W] -> bool [1, H / 32, W / 32], True = dropped
-vlm_keep = gaze(picture, vlm=True).vlm_keep     # the VLM's kept tokens (thresholds x 0.25, or kept by the DiT)
+vlm_keep = prune(picture, vlm=True).vlm_keep    # the VLM's kept tokens (thresholds x 0.25, or kept by the DiT)
 ```
 
 ## General videos: priority drop, 70 %
@@ -64,12 +64,12 @@ the full-token output as a change of seed does. The drop then follows the conten
 lose most of their tokens, dense maps (depth, normal, edges) fewer.
 
 Each condition has its own settings, picked by `kind`
-([`codec_gazer.yaml`](../src/codecopsd/configs/codec_gazer.yaml), `conditions`):
+([`codec_pruning.yaml`](../src/codecopsd/configs/codec_pruning.yaml), `conditions`):
 
 | Condition | `kind` | x264 preset | Motion (px at 480 x 640) | Mean residual |
 |---|---|---|---|---|
 | Segmentation, human pose, depth, surface normal, sketch, edge, dense tracks, grayscale, interpolation and continuation, inpainting, outpainting | `"video"` | ultrafast | 5 | 1.0 |
-| Motion tracks (small markers) | `"motion_track"` | ultrafast | 2 | 0.5 |
+| Motion tracks (small markers) | `"motion_track"` | ultrafast | 1 | 0.5 |
 | Boxes (flat shapes) | `"bbox"` | ultrafast | 1 | 0.1 |
 | Blur, low resolution | `"degradation"` | veryfast | 5 | 1.0 |
 
@@ -85,4 +85,4 @@ dropped = drop_mask(track_video, kind="motion_track")    # a condition with sett
 On MiniMax-H3 Ref2VA, `--video-drop threshold` applies the plain `"video"` thresholds to every reference video
 (`--video-thresholds MOTION_PX RESIDUAL`, default 5.0 1.0, changes them).
 
-More on the codec settings: [`src/codecopsd/codec_gazer/README.md`](../src/codecopsd/codec_gazer/README.md).
+More on the codec settings: [`src/codecopsd/codec_pruning/README.md`](../src/codecopsd/codec_pruning/README.md).

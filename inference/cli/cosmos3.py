@@ -70,9 +70,9 @@ def main(argv=None):
     p.add_argument("--width", type=int, default=None)
     p.add_argument("--fps", type=float, default=None, help="default: the input's")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--dense", action="store_true", help="give the student every condition token (no codec gazer)")
-    p.add_argument("--gaze-all-given", action="store_true",
-                   help="continuation: gaze the last given latent frame too (default: given whole)")
+    p.add_argument("--dense", action="store_true", help="give the student every condition token (no codec pruning)")
+    p.add_argument("--prune-all-given", action="store_true",
+                   help="continuation: prune the last given latent frame too (default: given whole)")
     p.add_argument("--no-fast", action="store_true",
                    help="id_droid: the released forward instead of the exact fast path (same actions, slower)")
     p.add_argument("--out", default="out.mp4")
@@ -87,8 +87,8 @@ def main(argv=None):
     controls = dict(c.split("=", 1) for c in args.control) or None
     out = pipe(args.task, text, controls=controls, image=args.image, video=args.video, num_frames=args.frames,
                height=args.height, width=args.width, fps=args.fps, given_latent_frames=args.given_latent_frames,
-               seed=args.seed, negative_prompt=negative, gaze=False if args.dense else None,
-               keep_last_given=False if args.gaze_all_given else None, fast=False if args.no_fast else None)
+               seed=args.seed, negative_prompt=negative, prune=False if args.dense else None,
+               keep_last_given=False if args.prune_all_given else None, fast=False if args.no_fast else None)
     tokens = f"condition tokens {out['kept_tokens']} of {out['condition_tokens']}, {out['seconds']:.0f} s"
     if args.task == "id_droid":
         actions = out["action"]

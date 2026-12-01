@@ -27,7 +27,9 @@ SIZES_IMAGE = ["2048 x 2048", "1536 x 1536", "1024 x 1024", "1536 x 2720", "2720
 
 
 LINKED = {"Pika H3 Flex": "https://huggingface.co/Pika-Labs/Pika-H3-Flex",
-          "HyperFlow H3 Flash": "https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash"}
+          "HyperFlow H3 Flash": "https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash",
+          "Comfy-Org pruned INT8": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+          "pi-H3": "https://huggingface.co/Lakonik/pi-H3"}
 
 
 def linked(text):
@@ -171,6 +173,8 @@ def intro_html():
             else "GitHub repo")
     return (INTRO + f'<div class="hdr-links">{"".join(links)}</div>'
             + f'<p class="intro-line">{"<br>".join(h.escape(line) for line in (SUMMARY if state.PAGE["model"] in state.VIDEO_MODELS else SUMMARY_IMAGE).split(chr(10)))}</p>'
+            + (f'<p class="intro-line">{state.EXTREME.summary_line()}</p>'  # the extreme page: its consumer GPU's time
+               if state.EXTREME is not None and state.EXTREME.summary_line() else "")
             + f'<p class="page-head"><b>{linked(state.PAGE["heading"])}</b></p>'
             + f'<p class="star-line">⭐ <b>If you like CodecOPSD, please help ⭐⭐star⭐⭐ the {repo}. Thanks!</b> 🤗</p>'
             + f'<div class="hdr-demos"><span class="hdr-demos-label">Demos:</span>{"".join(demos)}</div></div>')
@@ -205,10 +209,12 @@ def video_page(demo):
                     size = gr.Dropdown([(size_label(v), v) for v in sizes],  # 480p by default
                                        value="480 x 832" if "480 x 832" in sizes else sizes[0],
                                        label="Output, height x width", interactive=len(sizes) > 1)
-                    audio = gr.Checkbox(False, label="Audio: generate the soundtrack with the video (off: silent, "
-                                        "as the CodecOPSD LoRA was trained; on: same speed, a slightly different "
-                                        "video)", visible=state.VIDEO == "h3_flash_ref2va"
-                                        or getattr(state.ARGS, "sampler", None) == "base")
+                    if state.EXTREME is not None:  # the Audio switch: the extreme page only
+                        audio = gr.Checkbox(False, label="Audio: generate the soundtrack with the video (off: silent, "
+                                            "as the CodecOPSD LoRA was trained; on: same speed, a slightly different "
+                                            "video)")
+                    else:  # the standard page: silent audio rows, as the CodecOPSD LoRA was trained
+                        audio = gr.State(False)
                 with gr.Row():  # the length, a minor choice, on the second row
                     # the page's lengths plus every length a bundled example runs at (e.g. the 73 frames of a
                     # 3 s line-art clip), so an example's own length is always a choice when it is run again
@@ -258,6 +264,8 @@ def video_page(demo):
                           outputs + [last], student, released)
     stop.click(stopped, last, [student, released, info, last], cancels=run_event, show_progress="hidden")
     examples_gallery(demo, state.VIDEO, [prompt, files, size, frames, *codec, seed, audio], outputs, last, run_event)
+    if state.EXTREME is not None and state.EXTREME.examples_note():  # where the examples' times and videos come from
+        gr.Markdown(state.EXTREME.examples_note(), elem_classes="codec-note")
 
 
 def image_page(demo):

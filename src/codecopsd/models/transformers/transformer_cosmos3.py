@@ -4,7 +4,7 @@ Authors: Boyang Wang, Kevin Blackburn-Matzen, Oindrila Saha, Matheus Gadelha, Ze
 
 Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
-Cosmos 3 (Omni) transformer for CodecOPSD: the student reads only the condition tokens the codec gazer keeps, a condition
+Cosmos 3 (Omni) transformer for CodecOPSD: the student reads only the condition tokens codec pruning keeps, a condition
 LoRA acts on those tokens only, and several transfer controls attend as the official Cosmos 3 framework does. Video ->
 action calls can run an exact fast path (`fast_inference`, cosmos3_fast.py)."""
 

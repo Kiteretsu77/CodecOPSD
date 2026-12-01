@@ -6,9 +6,9 @@ encoder spends neither motion nor residual on. Static backgrounds, flat areas an
 moving or detailed regions stay. It reads only pixels: no model, no training, no GPU, and it runs on the CPU while the
 GPU encodes the same references with the VAE, so it adds no time.
 
-Everything lives in `src/codecopsd/codec_gazer/` (one Python file, a C reader, an FFmpeg patch). Settings:
-`src/codecopsd/configs/codec_gazer.yaml`. Full reference (every threshold, how it was chosen, speed):
-`src/codecopsd/codec_gazer/README.md`.
+Everything lives in `src/codecopsd/codec_pruning/` (one Python file, a C reader, an FFmpeg patch). Settings:
+`src/codecopsd/configs/codec_pruning.yaml`. Full reference (every threshold, how it was chosen, speed):
+`src/codecopsd/codec_pruning/README.md`.
 
 ## What to expect
 
@@ -51,7 +51,7 @@ Check the install:
 ```bash
 python -c "import imageio_ffmpeg as f; print(f.__version__, f.get_ffmpeg_version())"
 # 0.7.0 7.0.2-static
-python -c "import torch; from codecopsd.codec_gazer import drop_mask; print(tuple(drop_mask(torch.zeros(22, 3, 480, 832, dtype=torch.uint8)).shape))"
+python -c "import torch; from codecopsd.codec_pruning import drop_mask; print(tuple(drop_mask(torch.zeros(22, 3, 480, 832, dtype=torch.uint8)).shape))"
 # (7, 15, 26)
 ```
 
@@ -66,7 +66,7 @@ Rules for the install:
 After section 0:
 
 ```python
-from codecopsd.codec_gazer import drop_mask
+from codecopsd.codec_pruning import drop_mask
 
 dropped = drop_mask(video)            # RGB video [T, 3, H, W], uint8 or float in [-1, 1] -> bool [T', H / 32, W / 32]
 dropped = drop_mask(picture)          # RGB picture [3, H, W] -> bool [1, H / 32, W / 32]
@@ -98,22 +98,23 @@ thresholds.
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
-from codecopsd.codec_gazer import MINIMAX_H3, submit_gaze
+from codecopsd.codec_pruning import MINIMAX_H3, submit_prune
 
 with ThreadPoolExecutor(len(references)) as pool:
     # 1. start codec pruning first: it quantizes on the GPU, copies uint8 frames to pinned host memory without waiting,
     #    and runs x264 + the reader in a CPU thread (both outside the Python interpreter lock)
-    futures = [submit_gaze(pool, ref, kind="video", grid=MINIMAX_H3, drop=0.7) for ref in references]  # ref on the GPU
+    futures = [submit_prune(pool, ref, kind="video", grid=MINIMAX_H3, drop=0.7) for ref in references]  # ref on the GPU
     # 2. meanwhile the GPU encodes the same references with the VAE
     latents = [vae.encode(ref) for ref in references]
     # 3. collect the masks (ready long before the VAE finishes)
     keeps = [f.result().keep for f in futures]
 ```
 
-`submit_gaze` takes a reference already on its GPU (the VAE needs it there anyway) and returns a future of a `Gaze`
-(`.keep`: the transformer's tokens; `.vlm_keep`: those of a text encoder that reads the references, see below). One
-thread per reference. The masks are ready long before the reference VAE encode finishes, so the pipeline never waits
-for them. In training, the DataLoader workers run it on each sample's references again the same way (`--live-gaze on`).
+`submit_prune` takes a reference already on its GPU (the VAE needs it there anyway) and returns a future of a
+`PruneMasks` (`.keep`: the transformer's tokens; `.vlm_keep`: those of a text encoder that reads the references, see
+below). One thread per reference. The masks are ready long before the reference VAE encode finishes, so the pipeline
+never waits for them. In training, the DataLoader workers run it on each sample's references again the same way
+(`--live-prune on`).
 
 ## 4. Drop the rows, keep the positions
 
@@ -132,7 +133,7 @@ released packing with diffusers' `build_ref2va_packed_sequence` and leaves the d
 the others. Text, generated and audio rows are never dropped.
 
 If the model reads the references a second time through a vision-language encoder (MiniMax-H3's VLM text encoder), drop its
-vision tokens too (`gaze(..., vlm=True).vlm_keep`, mapped onto the encoder's vision patches in
+vision tokens too (`prune(..., vlm=True).vlm_keep`, mapped onto the encoder's vision patches in
 `pipelines/minimax_h3_ref2va/vlm_drop.py`; the dropped vision tokens are removed right before its language model, so the
 kept ones keep their positions).
 
@@ -140,11 +141,11 @@ kept ones keep their positions).
 
 Codec pruning needs no training. On a frozen model it already gives good results in many cases, especially on
 pictures, so you can deploy it training-free: drop the rows (section 4) and run the model as released. With the
-MiniMax pipelines here, that is a call without a LoRA and with `gaze=True`:
+MiniMax pipelines here, that is a call without a LoRA and with `prune=True`:
 
 ```python
 pipe = MiniMaxH3ImageCodecOPSDPipeline.from_minimax_h3_image("MiniMax-H3-Image")   # no load_condition_lora
-image = pipe(prompt, pictures, gaze=True).images[0]
+image = pipe(prompt, pictures, prune=True).images[0]
 ```
 
 To keep the teacher's quality at larger drops, train a LoRA that acts on the reference rows only

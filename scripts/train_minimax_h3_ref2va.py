@@ -7,11 +7,11 @@ Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 CodecOPSD training of a MiniMax-H3 student (settings: src/codecopsd/configs/minimax_h3_ref2va_train.yaml).
 
 Teacher = the released Ref2VA transformer with every reference token; student = the same frozen weights + a LoRA on the
-reference rows, given only the reference tokens the codec gazer keeps. Per update the student rolls out k of the 16
+reference rows, given only the reference tokens codec pruning keeps. Per update the student rolls out k of the 16
 sampling steps from noise (no gradients); at that state its velocity is matched to the teacher's (MSE). No video
 targets are needed: a sample is a prompt and its references.
 
-    # 1. encode every sample once: text embedding, VAE reference latents, codec gazer masks (one GPU per process)
+    # 1. encode every sample once: text embedding, VAE reference latents, codec pruning masks (one GPU per process)
     python scripts/train_minimax_h3_ref2va.py encode --model MiniMax-H3-Ref2VA --data samples.jsonl --out encoded --shard 0/1
     # 2. train the LoRA, one sample per GPU (run the same command again to resume)
     accelerate launch --num_processes 4 scripts/train_minimax_h3_ref2va.py train --model MiniMax-H3-Ref2VA --encoded encoded \\
@@ -20,8 +20,8 @@ targets are needed: a sample is a prompt and its references.
 On GPUs below 120 GB (A100 / H100 80 GB) the transformer is sharded over the GPUs (FSDP, `--fsdp auto`): each GPU
 keeps 1 / n of every block and gathers a block only while it runs. Above that every GPU holds the whole transformer.
 
-Data path: DataLoader workers (`--workers` per GPU) load the encoded samples, gaze every reference again from its file
-(`--live-gaze`, on by default: the masks the transformer gets are computed while training, and must equal the masks the
+Data path: DataLoader workers (`--workers` per GPU) load the encoded samples, prune every reference again from its file
+(`--live-prune`, on by default: the masks the transformer gets are computed while training, and must equal the masks the
 student's text encoder embedding was made with), build the packed layouts and hand pinned tensors to the GPU, ahead of the
 update that uses them.
 
@@ -54,7 +54,7 @@ from torch.distributed.fsdp import fully_shard
 from torch.utils.data import DataLoader, Dataset
 
 from codecopsd import MiniMaxH3CodecOPSDPipeline, MiniMaxH3CodecOPSDTransformer3DModel
-from codecopsd.codec_gazer import MINIMAX_H3, submit_gaze
+from codecopsd.codec_pruning import MINIMAX_H3, submit_prune
 from codecopsd.configs import load
 from codecopsd.download import count_lora_load
 from codecopsd.pipelines.minimax_h3_ref2va import load_reference
@@ -112,38 +112,38 @@ def encode(args):
 
 
 def reference_pixels(reference):
-    """The uint8 tensor `MiniMaxH3CodecOPSDPipeline.encode` gazes: [T, 3, H, W] for a normalized video, [3, H, W] for a
+    """The uint8 tensor `MiniMaxH3CodecOPSDPipeline.encode` prunes: [T, 3, H, W] for a normalized video, [3, H, W] for a
     picture."""
     if reference.kind == "video":
         return torch.from_numpy(np.ascontiguousarray(reference.frames)).permute(0, 3, 1, 2)
     return torch.from_numpy(np.array(reference.image)).permute(2, 0, 1)
 
 
-def gaze_again(sample, pool):
-    """The `Gaze` of every reference of an encoded sample, gazed again from its file on the CPU with the settings of
-    `encode` (threshold decision; the student text encoder's mask with VLM drop)."""
+def prune_again(sample, pool):
+    """The `PruneMasks` of every reference of an encoded sample, pruned again from its file on the CPU with the settings
+    of `encode` (threshold decision; the student text encoder's mask with VLM drop)."""
     references = P.normalize_references(None, [load_reference(p) for p in sample["references"]], sample["frames"])
-    futures = [submit_gaze(pool, reference_pixels(r), INFERENCE["references"]["gaze_kinds"][r.kind], MINIMAX_H3,
+    futures = [submit_prune(pool, reference_pixels(r), INFERENCE["references"]["prune_kinds"][r.kind], MINIMAX_H3,
                            vlm=CFG["codecopsd"]["vlm_drop"]) for r in references]
     return [f.result() for f in futures]
 
 
-def check_gazes(sample, gazes, files):
-    """The live masks (`gazes`, of the reference `files`) must equal the encoded ones: the student's text encoder embedding
+def check_masks(sample, pruned, files):
+    """The live masks (`pruned`, of the reference `files`) must equal the encoded ones: the student's text encoder embedding
     was made with them. They then replace them."""
-    for i, g in enumerate(gazes):
+    for i, g in enumerate(pruned):
         vlm = sample["vlm_masks"][i] if sample.get("vlm_masks") else None
         if not torch.equal(g.keep, sample["masks"][i]) or (vlm is not None and not torch.equal(g.vlm_keep, vlm)):
-            raise RuntimeError(f"live gaze of {files[i]} differs from its encoded mask: the reference changed since "
-                               "`encode` (encode again), or the gazer settings did")
-    sample["masks"] = [g.keep for g in gazes]
+            raise RuntimeError(f"live pruning of {files[i]} differs from its encoded mask: the reference changed since "
+                               "`encode` (encode again), or the codec pruning settings did")
+    sample["masks"] = [g.keep for g in pruned]
 
 
-def prepare(sample, live_gaze, pool):
-    """CPU part of a training sample (DataLoader worker): the masks (gazed again with `live_gaze`, checked against the
+def prepare(sample, live_prune, pool):
+    """CPU part of a training sample (DataLoader worker): the masks (pruned again with `live_prune`, checked against the
     stored ones) and the dense / sparse packed layouts."""
-    if live_gaze:
-        check_gazes(sample, gaze_again(sample, pool), sample["references"])
+    if live_prune:
+        check_masks(sample, prune_again(sample, pool), sample["references"])
     shape = (1, 24, video_latent_num_frames(sample["frames"], 17, 5), sample["height"] // 16, sample["width"] // 16)
     keep = torch.cat([m.flatten() for m in sample["masks"]])
     args = (sample["text_tags"], sample["kinds"], sample["latents"], shape, sample["frames"])
@@ -160,7 +160,7 @@ def codecopsd_loss(model, transformer, scheduler, sample, k, generator, device, 
     `sample` comes from `prepare` (on `device`)."""
     latents, keep, shape = sample["latents"], sample["keep"], sample["shape"]
     text = sample["text"]  # the teacher's prompt embedding (every vision token)
-    student_text = sample["student_text"]  # with VLM drop only the gazed vision rows (dense rotary positions kept)
+    student_text = sample["student_text"]  # with VLM drop only the kept vision rows (dense rotary positions kept)
     rows, reference_rows = P.pack(latents, shape, generator)
     kept_rows = reference_rows[keep]
     scheduler.set_timesteps(CFG["codecopsd"]["rollout_steps"] + 1, device=device)
@@ -205,18 +205,18 @@ class Timer:
 class Samples(Dataset):
     """This GPU's samples in update order: item i = (update, micro step, file); `prepare_fn` runs in the workers."""
 
-    def __init__(self, items, prepare_fn, live_gaze):
-        self.items, self.prepare_fn, self.live_gaze, self.pool = items, prepare_fn, live_gaze, None
+    def __init__(self, items, prepare_fn, live_prune):
+        self.items, self.prepare_fn, self.live_prune, self.pool = items, prepare_fn, live_prune, None
 
     def __len__(self):
         return len(self.items)
 
     def __getitem__(self, i):
         update, micro, path, index = self.items[i]
-        if self.pool is None:  # one per worker: the references of a sample are gazed in parallel (x264 outside the GIL)
+        if self.pool is None:  # one per worker: a sample's references are pruned in parallel (x264 outside the GIL)
             self.pool = ThreadPoolExecutor(8)
         tic = time.time()
-        sample = self.prepare_fn(torch.load(path, map_location="cpu", weights_only=False), self.live_gaze, self.pool)
+        sample = self.prepare_fn(torch.load(path, map_location="cpu", weights_only=False), self.live_prune, self.pool)
         return {"update": update, "micro": micro, "index": index, "prepare_s": time.time() - tic, "sample": sample}
 
 
@@ -312,7 +312,7 @@ def train(args, cfg=CFG, transformer_cls=MiniMaxH3CodecOPSDTransformer3DModel, s
         for micro in range(batch["gradient_accumulation"]):
             f = buckets[shape][(offset + micro * world + rank) % len(buckets[shape])]
             items.append((update, micro, str(f), index[f]))
-    loader = DataLoader(Samples(items, prepare_fn, args.live_gaze == "on"), batch_size=None, shuffle=False,
+    loader = DataLoader(Samples(items, prepare_fn, args.live_prune == "on"), batch_size=None, shuffle=False,
                         num_workers=args.workers, pin_memory=True, prefetch_factor=2 if args.workers else None,
                         persistent_workers=args.workers > 0)
     samples = iter(loader)
@@ -385,7 +385,7 @@ def train(args, cfg=CFG, transformer_cls=MiniMaxH3CodecOPSDTransformer3DModel, s
 def parser(doc, model_help):
     p = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
-    e = sub.add_parser("encode", help="encode the samples (text encoder, VAE, codec gazer)")
+    e = sub.add_parser("encode", help="encode the samples (text encoder, VAE, codec pruning)")
     e.add_argument("--model", required=True, help=model_help)
     e.add_argument("--data", required=True, help="samples.jsonl")
     e.add_argument("--out", required=True)
@@ -408,8 +408,8 @@ def parser(doc, model_help):
     t.add_argument("--workers", type=int, default=2, help="DataLoader workers per GPU (0: load in the training loop)")
     t.add_argument("--deterministic", action="store_true",
                    help="deterministic kernels: a run and its resumes repeat bit for bit (slower; for checks)")
-    t.add_argument("--live-gaze", choices=["on", "off"], default="on",
-                   help="gaze every reference again while training and check it against the encoded mask (on), or "
+    t.add_argument("--live-prune", choices=["on", "off"], default="on",
+                   help="prune every reference again while training and check it against the encoded mask (on), or "
                         "use the encoded masks (off; the reference files are then not needed)")
     return p
 

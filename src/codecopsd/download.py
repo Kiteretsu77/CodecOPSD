@@ -13,6 +13,7 @@ archive per LoRA repository on the Hub (`EXAMPLE_ARCHIVES`).
     python -m codecopsd.download --results             # + the demo's stored example results
     python -m codecopsd.download minimax_h3_image      # one model
     python -m codecopsd.download --dry-run             # what would be downloaded, and its size
+    python -m codecopsd.download minimax_h3_ref2va_extreme   # the extreme path (12 to 48 GB GPUs, inference/extreme/)
 
 Older layouts keep working: a model folder at the repository root (`MiniMax-H3-Ref2VA/`) or a LoRA in `weights/` is
 used when `models/` has none. MiniMax-H3 and MiniMax-H3-Image ship the same text encoder (63 GB): it is downloaded once
@@ -35,9 +36,13 @@ EXAMPLES = ROOT / "assets" / "examples"
 # repository (assets/examples/...), downloaded once per install (the demo unpacks it before it starts). New data = a new
 # archive name here (`python scripts/pack_examples.py` writes them at the repository root; upload them to assets/ of
 # the repository), which every install downloads again.
-EXAMPLE_ARCHIVES = {"minimax_h3_ref2va": "CodecOPSD_examples_video_20261127.zip",  # the video page and its 12-32 GB page
-                    "h3_flash_ref2va": "CodecOPSD_examples_video_20261127.zip",
-                    "minimax_h3_image": "CodecOPSD_examples_image_20261123.zip"}
+EXAMPLE_ARCHIVES = {"minimax_h3_ref2va": "CodecOPSD_examples_video_20261127b.zip",  # the video page and its extreme page
+                    "minimax_h3_ref2va_extreme": "CodecOPSD_examples_video_20261127b.zip",
+                    "minimax_h3_image": "CodecOPSD_examples_image_20261129.zip"}
+# The extreme path (12 to 48 GB GPUs; `python app.py ref2va_extreme`, inference/extreme/): its key, and the key it had
+# before, still accepted (`ALIASES`)
+EXTREME = "minimax_h3_ref2va_extreme"
+ALIASES = {"h3_flash_ref2va": EXTREME}
 
 _META = ["processor/*", "tokenizer/*", "scheduler/*", "model_index.json", "modular_model_index.json"]
 # folder under models/: (Hub repo, pinned revision, files). MiniMax-H3-Ref2VA/ is MiniMaxAI/MiniMax-H3 with only its
@@ -50,8 +55,19 @@ REPOS = {
     "Pika-H3-Flex": ("Pika-Labs/Pika-H3-Flex", "0ddf55ad7067ca1e76812253bd7b4600df87f759", ["ref2va/adapter.safetensors"]),
     "MiniMax-H3-Image": ("MiniMaxAI/MiniMax-H3-Image", "492fd8c4eca666f1085f57e30738c1e0d86b3439",
                          ["transformer_diffusers/*", "vae_diffusers/*", "text_encoder/*"] + _META),
+    # The extreme path's transformers (inference/extreme/dits.py). Third-party base weights: nothing of ours is counted.
+    # HyperFlow H3 Flash (`--dit flash`):
     "hyperflow-h3-flash": ("VideoRebirthAI/hyperflow-h3-flash", "6834923e1a9ca4d15a2349a622b6677bea1404cb",
                            ["ref2va_int8_convrot/*", "LICENSE", "NOTICE"]),
+    # the full Ref2VA transformer as Comfy-Org's pruned INT8 ConvRot file (`--dit pih3`, the default, and `--dit pika`):
+    "MiniMax-H3-Comfy-Org": ("Comfy-Org/MiniMax-H3", "54472221d27c695fca9621b0c3ed52f06c4af707",
+                             ["diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors"]),
+    # pi-H3's plain 4-step adapter (`--dit pih3`) and the pruned FL2VA model it was trained on, of which only 58 AdaLN
+    # and output tensors (80 MB) are read with HTTP range requests (`TENSORS`)
+    "pi-H3": ("Lakonik/pi-H3", "4a864589b0fac3d14768f932c930c4dcf1a17b56",
+              ["pi_h3_4step_adapter/diffusion_pytorch_model.safetensors"]),
+    "MiniMax-H3-Pruned": ("multimodalart/MiniMax-H3-Pruned", "1a0ef5e65b639e84af81d883817968532180e9c7",
+                          ["transformer/diffusion_pytorch_model.safetensors.index.json"]),
     # The FP8 text encoder (VLM), already converted: a third-party ModelOpt copy of the MiniMax-H3 VLM (the same VLM as
     # MiniMax-H3-Image's), only its text encoder folder. Its FP8 tensors equal our own conversion byte for byte
     # (codecopsd.models.fp8_linear). Third-party base weights, so nothing of ours is counted on download.
@@ -59,22 +75,30 @@ REPOS = {
                                                "98f87ad983dbcd6a956b6623308626b2245b5098",
                                                ["Ref2VA/text_encoder/*", "LICENSE", "NOTICE"]),
 }
-# model: (folders it reads, its CodecOPSD LoRA file). "h3_flash_ref2va" (`python app.py ref2va_extreme`): HyperFlow H3
-# Flash in place of the released Ref2VA transformer, with the same LoRA, text encoder and VAE.
+# model: (folders it reads, its CodecOPSD LoRA file). The extreme path with its default transformer (`--dit pih3`):
+# Comfy-Org's INT8 file and pi-H3 in place of the released Ref2VA transformer, with the same LoRA, text encoder and VAE
+# (its other transformers: inference/extreme/dits.py `ensure`).
 NEEDS = {
     "minimax_h3_ref2va": (["MiniMax-H3-Ref2VA", "Pika-H3-Flex"], "codecopsd_minimax_h3_ref2va.safetensors"),
-    "h3_flash_ref2va": (["MiniMax-H3-Ref2VA", "hyperflow-h3-flash"], "codecopsd_minimax_h3_ref2va.safetensors"),
+    EXTREME: (["MiniMax-H3-Ref2VA", "MiniMax-H3-Comfy-Org", "pi-H3"], "codecopsd_minimax_h3_ref2va.safetensors"),
     "minimax_h3_image": (["MiniMax-H3-Image"], "codecopsd_minimax_h3_image.safetensors"),
 }
-# model: {folder: patterns of REPOS it does not read} (Flash: the 62 GB released Ref2VA transformer)
-SKIP = {"h3_flash_ref2va": {"MiniMax-H3-Ref2VA": ["transformer_ref/*"]}}
+# model: {folder: patterns of REPOS it does not read} (the extreme path: the 62 GB released Ref2VA transformer)
+SKIP = {EXTREME: {"MiniMax-H3-Ref2VA": ["transformer_ref/*"]}}
 # model: the model whose example folders and media it reuses (the extreme page runs the video examples at 480p)
-EXAMPLES_OF = {"h3_flash_ref2va": "minimax_h3_ref2va"}
+EXAMPLES_OF = {EXTREME: "minimax_h3_ref2va"}
+# folder: (the REPOS folder some of its tensors come from, the file under models/<folder>/ they are saved to, their
+# names), read with HTTP range requests (`ensure_tensors`): pi-H3's adapter is a difference to the pruned FL2VA model,
+# whose 50 block AdaLN projections, time table and output layers it needs (80 MB of its 37 GB).
+TENSORS = {"pi-H3": ("MiniMax-H3-Pruned", "pruned_fl2va_tensors.safetensors",
+                     [f"transformer_blocks.{i}.adaln_proj.linear.weight" for i in range(50)]
+                     + ["time_embedder.table", "norm_out.linear.weight", "norm_out.folded_bias", "norm_out.norm.weight",
+                        "proj_out.weight", "proj_out.bias", "audio_proj_out.weight", "audio_proj_out.bias"])}
 # The CodecOPSD LoRAs: their file under models/ -> (Hugging Face repository, pinned revision). Each repository also
 # holds a small config.json (counted downloads, `count_lora_load`) and the example archive of its model under assets/.
 LORA_REPOS = {
-    "codecopsd_minimax_h3_ref2va.safetensors": ("HikariDawn/CodecOPSD-H3-Ref2VA", "0a46b8c7376b51e08e071c253692ab9bea6c8f70"),
-    "codecopsd_minimax_h3_image.safetensors": ("HikariDawn/CodecOPSD-H3-Image", "944e980d9c9cba38571b4de4e82d91a0ae535e85"),
+    "codecopsd_minimax_h3_ref2va.safetensors": ("HikariDawn/CodecOPSD-H3-Ref2VA", "d93fbaa59fc918a99f6a714a50d65ec1555a08ec"),
+    "codecopsd_minimax_h3_image.safetensors": ("HikariDawn/CodecOPSD-H3-Image", "4cb7e0fbc5532ba209a0a5826b297955f8e78136"),
 }
 
 # The text encoder (VLM) of every model: why it comes already converted to FP8. Converting the bf16 release at load
@@ -82,7 +106,7 @@ LORA_REPOS = {
 # than many machines with a 12-32 GB GPU have. So the FP8 VLM is downloaded pre-quantized and read as file views.
 # Sources, in this order (`vlm_fp8_source`): the downloaded ModelOpt copy (VLM_FP8, its text encoder folder
 # VLM_FP8_SUBFOLDER), then an FP8 VLM saved once by `python -m inference.vlm_fp8` (SAVED_VLM_FP8), then the bf16
-# release converted at load (the old path, kept as the fallback when the download fails).
+# release converted at load (the fallback when the download fails).
 VLM_FP8 = "MiniMax-H3-ModelOpt-Mixed9-Dynamic-FP8"
 VLM_FP8_SUBFOLDER = "Ref2VA/text_encoder"
 SAVED_VLM_FP8 = "MiniMax-H3-VLM-FP8"
@@ -129,13 +153,22 @@ def _shared_text_encoder(folder):
     return model_dir(other) / "text_encoder" if mine and mine == theirs else None
 
 
+def _downloaded(path):
+    """True when the folder `path` holds a finished download: a file besides huggingface_hub's `.cache/` folder, and no
+    `.incomplete` part left there by an interrupted download (`snapshot_download` resumes it). A folder holding only
+    `.cache/`, or a part, is downloaded again; a finished one is left as it is, without a request to the Hub."""
+    if any((path / ".cache" / "huggingface" / "download").glob("**/*.incomplete")):
+        return False
+    return any(p.name != ".cache" for p in path.iterdir())
+
+
 def ensure_folder(folder, dry_run=False, skip=()):
     """Download `folder` (a key of REPOS) into models/ unless it is already there, without the patterns in `skip`;
     a folder that lacks a subfolder a pattern names gets those files. Returns its path."""
     path = model_dir(folder)
     repo, revision, patterns = REPOS[folder]
     patterns = [p for p in patterns if p not in skip]
-    if path.is_dir() and any(path.iterdir()):
+    if path.is_dir() and _downloaded(path):
         patterns = [p for p in patterns if p.endswith("/*") and p.count("/") == 1 and not (path / p[:-2]).is_dir()]
         if not patterns:
             return path
@@ -151,8 +184,71 @@ def ensure_folder(folder, dry_run=False, skip=()):
     from huggingface_hub import snapshot_download
 
     snapshot_download(repo, revision=revision, local_dir=path, allow_patterns=patterns, max_workers=16)
-    if shared is not None:
+    for part in (path / ".cache" / "huggingface" / "download").glob("**/*.incomplete"):
+        part.unlink(missing_ok=True)  # left by a killed download: every file is complete now (`_downloaded`)
+    if shared is not None and not os.path.lexists(path / "text_encoder"):
         os.symlink(os.path.relpath(shared, path), path / "text_encoder")
+    return path
+
+
+def _range(url, start, end):
+    """Bytes [start, end) of `url` (an HTTP range request; HTTPS checked with certifi's certificates when present)."""
+    import ssl
+    import urllib.request
+
+    from huggingface_hub.utils import build_hf_headers
+
+    try:
+        import certifi
+        context = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        context = None
+    headers = {**build_hf_headers(token=False), "Range": f"bytes={start}-{end - 1}"}  # a public repo: no token sent
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), context=context, timeout=300) as r:
+        data = r.read()
+    if len(data) != end - start:
+        raise OSError(f"{url}: asked bytes {start}-{end - 1}, got {len(data)}")
+    return data
+
+
+def ensure_tensors(folder, dry_run=False):
+    """models/<folder>/<file> of `TENSORS[folder]`: the named tensors of another Hub repo's sharded safetensors model
+    (pinned revision), read from its shards with HTTP range requests, one tensor at a time, so only those bytes are
+    downloaded. Written once; third-party base weights, nothing of ours is counted. Returns the file's path."""
+    import json
+
+    source, file, keys = TENSORS[folder]
+    path = model_dir(folder) / file
+    if path.is_file():
+        return path
+    repo, revision, (index,) = REPOS[source]
+    print(f"[download] {len(keys)} tensors of {repo} -> {path.relative_to(ROOT)}", flush=True)
+    if dry_run:
+        return path
+    import torch
+    from huggingface_hub import hf_hub_download, hf_hub_url
+    from safetensors.torch import save_file
+
+    weight_map = json.loads(Path(hf_hub_download(repo, index, revision=revision)).read_text())["weight_map"]
+    prefix = index.rsplit("/", 1)[0]
+    dtypes = {"BF16": torch.bfloat16, "F16": torch.float16, "F32": torch.float32}
+    by_shard = {}
+    for key in keys:
+        by_shard.setdefault(weight_map[key], []).append(key)
+    tensors = {}
+    for shard, names in sorted(by_shard.items()):
+        url = hf_hub_url(repo, f"{prefix}/{shard}", revision=revision)
+        size = int.from_bytes(_range(url, 0, 8), "little")
+        header = json.loads(_range(url, 8, 8 + size))
+        for key in names:
+            info = header[key]
+            start, end = info["data_offsets"]
+            data = bytearray(_range(url, 8 + size + start, 8 + size + end))
+            tensors[key] = torch.frombuffer(data, dtype=dtypes[info["dtype"]]).reshape(info["shape"]).clone()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    save_file(tensors, str(part), metadata={"repo": repo, "revision": revision})
+    part.replace(path)
     return path
 
 
@@ -360,6 +456,8 @@ def ensure(names, examples=True, dry_run=False, results=False, bf16_vlm=False):
             if fp8 and not bf16_vlm and "text_encoder/*" in REPOS[folder][2]:
                 skip.append("text_encoder/*")
             ensure_folder(folder, dry_run, skip)
+            if folder in TENSORS:  # tensors of another repo this folder's weights need (pi-H3's base)
+                ensure_tensors(folder, dry_run)
         ensure_lora(name, dry_run)
     if examples:
         ensure_examples(names, results, dry_run)
@@ -367,13 +465,15 @@ def ensure(names, examples=True, dry_run=False, results=False, bf16_vlm=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("models", nargs="*", help=f"any of {', '.join(NEEDS)} (default: every model)")
+    p.add_argument("models", nargs="*", help=f"any of {', '.join(NEEDS)} (default: every model; the extreme path's "
+                   "other transformers download on first use: inference/extreme/dits.py)")
     p.add_argument("--no-examples", action="store_true", help="skip the media of the bundled examples")
     p.add_argument("--results", action="store_true", help="also the demo's stored example results")
     p.add_argument("--dry-run", action="store_true", help="print what would be downloaded and its size")
     p.add_argument("--bf16-vlm", action="store_true", help="also the bf16 text encoder of the releases (66 GB), which "
                    "the teacher of --mode baseline reads; default: the FP8 VLM only, the bf16 one when that fails")
     args = p.parse_args()
+    args.models = [ALIASES.get(m, m) for m in args.models]
     unknown = [m for m in args.models if m not in NEEDS]
     if unknown:
         p.error(f"unknown model {unknown[0]!r}: one of {', '.join(NEEDS)}")

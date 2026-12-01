@@ -6,7 +6,7 @@
 
 # CodecOPSD training of a MiniMax-H3-Image student (scripts/train_minimax_h3_image.py): the recipe of the released
 # student. Teacher = the released transformer, frozen, every reference token. Student = the same frozen weights + a LoRA
-# on the reference rows, given only the reference tokens the codec gazer keeps (configs/codec_gazer.yaml `image`). The
+# on the reference rows, given only the reference tokens codec pruning keeps (configs/codec_pruning.yaml `image`). The
 # teacher is the student with the LoRA off. No target images: the teacher's prediction at the student's own state is
 # the target.
 
@@ -19,10 +19,10 @@ lora:
 codecopsd:
   rollout_steps: 6           # the released grid (6 steps, one output head per step)
   # Per update one state k is drawn uniformly from [0, 6), the same on every GPU: the student takes k steps from noise
-  # without gradients (LoRA on, gazed references), then at x_k both models predict the velocity with head k; loss =
+  # without gradients (LoRA on, pruned references), then at x_k both models predict the velocity with head k; loss =
   # MSE(student, teacher) over the generated image rows, float32. No guidance (the released model is
   # guidance-distilled).
-  vlm_drop: true             # the student's text encoder reads only the gazed vision tokens; the teacher reads every one
+  vlm_drop: true             # the student's text encoder reads only the kept vision tokens; the teacher reads every one
   vlm_picture_threshold_scale: 1.0   # picture threshold scale of the student's text encoder mask: 1.0 = the transformer's
                                      # mask. The released student: 0.25 for updates 1-1,500, 1.0 for 1,501-3,000.
 

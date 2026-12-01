@@ -43,9 +43,13 @@ CSS = """
 .teacher-panel [data-testid="block-label"] {background: #c2410c !important; color: #ffffff !important; font-weight: 600 !important;
   font-size: 15px !important}
 .teacher-panel [data-testid="block-label"] svg {color: #ffffff !important}
+/* the result labels sit above the picture or video, never on it (Side by Side makes each panel narrow and the label
+   wrapped over the top of the result); the right end leaves room for the panel's fullscreen and download buttons */
+.ours-panel [data-testid="block-label"], .teacher-panel [data-testid="block-label"] {position: static !important;
+  width: fit-content; max-width: calc(100% - 64px); margin: 0 0 6px 0 !important; white-space: normal; line-height: 1.3}
 .speedup {color: #dc2626; font-weight: 800}
-.drop-pct {font-weight: 700; color: #1d4ed8; white-space: nowrap}
-.v-student {color: #1d4ed8; font-weight: 700} .v-released {color: #c2410c; font-weight: 700}
+.drop-pct {font-weight: 700; color: #dc2626; white-space: nowrap}
+.v-student {color: #1d4ed8; font-weight: 700} .v-released {color: #111827; font-weight: 600}
 .precomputed {color: #7c3aed; font-weight: 800} .precomputed-note {color: #7c3aed; font-size: 15px}
 .run-mode label {font-weight: 600}
 #go-video, #go-image, #stop-video, #stop-image {min-height: 52px; font-size: 18px}
@@ -73,6 +77,11 @@ CSS = """
 .car-side.on {background: #334155; color: #ffffff}
 .carousel.side {overflow-x: hidden !important; scroll-snap-type: none; gap: 12px !important}
 .carousel.side > div {flex: 1 1 0 !important; min-width: 0 !important; max-width: none !important}
+/* the label above a result moves the video player down by its height, so the player's control bar (progress, volume)
+   reaches below the panel's fixed height: let it show and leave room for it under the video results */
+.ours-panel, .teacher-panel {overflow: visible !important}
+.carousel:has(video) {padding-bottom: 72px !important}
+.carousel.side {overflow: visible !important}
 .car-nav.side .car-arrow {visibility: hidden}
 .car-nav.side .car-tab {background: var(--block-background-fill) !important; color: #64748b !important;
   border-color: var(--border-color-primary) !important}
@@ -380,23 +389,54 @@ HEAD = """
 })();
 // A reference view, larger: a click on a picture view opens it over the page (with its caption); Enlarge on a video
 // moves its pair (it keeps playing in sync) over the page until the overlay closes (a click beside it, x or Escape).
+// The view covers only the band above the examples (the inputs and results), at its centre, at most 80 % of
+// the page column's width (1100 px) and 75 % of the band's height (680 px); the page first scrolls so that band fills as much of the
+// window as it can, and goes back to where it was on close.
 (() => {
   let open = null;
   const close = () => {
     if (!open) return;
-    if (open.moved) { if (open.placeholder.isConnected) open.placeholder.replaceWith(open.moved); else open.moved.remove(); }
-    open.overlay.remove(); document.body.style.overflow = open.overflow; open = null;
+    if (open.moved) {
+      open.moved.style.width = '';
+      if (open.placeholder.isConnected) open.placeholder.replaceWith(open.moved); else open.moved.remove();
+    }
+    open.overlay.remove(); document.body.style.overflow = open.overflow;
+    window.scrollTo({top: open.y, behavior: 'instant'}); open = null;
+  };
+  const band = () => {  // {top, height} of the band above the examples in the window (after scrolling), width of the column
+    const vh = innerHeight, ex = document.querySelector('.examples');
+    let row = document.querySelector('.ref-input'); while (row && !row.querySelector('.carousel')) row = row.parentElement;
+    const box = row ? row.getBoundingClientRect() : {top: -scrollY, width: innerWidth, height: vh};
+    const top = box.top + scrollY, end = ex ? ex.getBoundingClientRect().top + scrollY : top + Math.max(vh, box.height);
+    const lo = Math.min(top, end - vh), hi = Math.max(top, end - vh);
+    const most = document.documentElement.scrollHeight - vh;
+    window.scrollTo({top: Math.max(0, Math.min(Math.max(scrollY, lo), hi, most)), behavior: 'instant'});
+    const t = Math.max(0, top - scrollY), b = Math.min(vh, end - scrollY);
+    return {top: t, height: Math.max(b - t, 240), width: Math.min(box.width, innerWidth)};
+  };
+  const fit = (content, W, H) => {  // the view at the largest size within W x H, its aspect ratio kept
+    const img = content.querySelector('img');
+    if (img) {
+      const a = (img.naturalWidth / img.naturalHeight) || 1, w = Math.min(W, (H - 34) * a);
+      img.style.width = w + 'px'; img.style.height = w / a + 'px'; return;
+    }
+    const v = content.querySelector('video'), a = (v && v.videoWidth / v.videoHeight) || 16 / 9;
+    const w = innerWidth <= 640 ? Math.min(W - 18, (H - 120) / 2 * a) : Math.min((W - 28) / 2, (H - 78) * a);
+    content.style.width = (innerWidth <= 640 ? w + 18 : 2 * w + 28) + 'px';
   };
   const show = (content, moved, placeholder) => {
     close();
+    const y = scrollY, b = band();
     const overlay = document.createElement('div'); overlay.className = 'ref-zoom-overlay';
+    overlay.style.top = b.top + 'px'; overlay.style.height = b.height + 'px';
     const x = document.createElement('button'); x.className = 'zoom-close'; x.setAttribute('aria-label', 'close'); x.textContent = '×';
     overlay.append(x, content);
     overlay.addEventListener('click', e => {
       if (e.target === overlay || e.target === x || e.target.tagName === 'IMG' || e.target.classList.contains('zoom-figure')) close();
     });
+    fit(content, Math.min(0.8 * b.width, 1100), Math.min(0.75 * b.height, 680));
     document.body.append(overlay);
-    open = {overlay, moved, placeholder, overflow: document.body.style.overflow};
+    open = {overlay, moved, placeholder, overflow: document.body.style.overflow, y};
     document.body.style.overflow = 'hidden';
   };
   document.addEventListener('click', e => {
@@ -421,60 +461,109 @@ HEAD = """
 (() => {
   // The example gallery as a mosaic (CSS ".examples .grid-container"): 16:9 thumbnails (cover crop) on a fine grid (24
   // columns, 12 on a phone; 8 px rows) placed by a skyline, as in the release: each tile goes into the lowest free
-  // stretch (the leftmost near the lowest), at a width from an uneven pattern (about 4 tiles a row), or over the whole
-  // stretch when the rest would be too narrow; a tile whose bottom lands within a quarter of its height of a
-  // neighbour's is snapped to it. Two changes (user 11/26: the right edge became a column of small tiles): a tile does
-  // not repeat the edges of the tile right below it (its width moves by 1 or 2 columns, or the tile below grows to its
-  // neighbour's bottom so the new tile spans both), and in a wider stretch every second tile takes the right end, so
-  // the narrow rest is not always on the right. Of a few tries (the pattern's start)
-  // the first without a gutter running straight across the gallery, down or across, is used (checked offline on 481
-  // widths x counts: none). The tiles then take the places in reading order (top, then left), so the numbers in the
-  // corners read left to right, top to bottom. Placement only: the DOM order (the numbers, the clicks) stays the page
-  // order.
-  const ROW = 8, GAP = 6, PATTERN = [7, 6, 8, 6, 7, 5, 8, 6, 7, 6];
+  // stretch (the leftmost of the lowest), 5 to 10 columns wide (3 to 4 tiles a row, big and small mixed all the way
+  // down), at its left or right end. No tile far from 16:9, no small or squeezed tiles at the end, and the
+  // interlocking look of the top all the way down. Every tile keeps its 16:9 height, except that it ends at a
+  // neighbour's bottom when that keeps it between 1.6:1 and 2:1 (fewer steps in the skyline), and a tile at the bottom
+  // reaches the mosaic's bottom within the same range. No stretch narrower than a tile is ever left (a tile leaves the
+  // whole stretch or at least 5 columns), a tile avoids the edges of the tiles right under it (as bricks do), and a
+  // stretch of exactly one tile is levelled with its neighbour (that tile grows, the neighbour's last tiles shrink,
+  // within the same range) so that no column of tiles runs down. Of 400 plans (their widths and sides drawn from a
+  // fixed seed: the same width gives the same mosaic), the one without a gutter running straight across the gallery,
+  // down or across, with the shortest gutter pieces, the fewest edges lined up, the least empty space under the last
+  // tiles and the least change from 16:9 is used. The tiles
+  // then take the places in reading order (top, then left), so the numbers in the corners read left to right, top to
+  // bottom. Placement only: the DOM order (the numbers, the clicks) stays the page order.
+  const ROW = 8, GAP = 6, WIDTHS = [7, 5, 9, 6, 8, 10, 6, 7, 5, 9], RATIO = [1.6, 2.0], PLANS = 400;
   const childOf = (grid, el) => { while (el && el.parentElement !== grid) el = el.parentElement; return el; };
-  const tryPlan = (n, cols, colW, shift) => {
-    const scale = cols / 24, minW = Math.max(2, Math.round(5 * scale)), maxW = Math.max(minW + 1, Math.round(8 * scale));
-    const rowsFor = w => Math.max(3, Math.round(((w * colW + (w - 1) * GAP) * 9 / 16 + GAP) / (ROW + GAP)));
+  const tryPlan = (n, cols, colW, seed) => {
+    let s = seed * 7919 + 17;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const scale = cols / 24, minW = Math.max(2, Math.round(5 * scale)), maxW = Math.max(2 * minW - 1, Math.round(10 * scale));
+    const px = w => w * colW + (w - 1) * GAP, rowsFor = w => Math.max(3, Math.round((px(w) * 9 / 16 + GAP) / (ROW + GAP)));
+    const near = (w, h) => px(w) / (h * (ROW + GAP) - GAP) >= RATIO[0] && px(w) / (h * (ROW + GAP) - GAP) <= RATIO[1];
     const top = new Array(cols).fill(0), owner = new Array(cols).fill(-1), boxes = [];
+    // the edges of the tiles right under [x, x + w) that the new tile would continue (not the gallery's own sides)
+    const lined = (x, w) => [x, x + w].filter(e => e > 0 && e < cols && owner[e === x ? x : x + w - 1] >= 0
+      && (e === x ? boxes[owner[x]].x === x : boxes[owner[x + w - 1]].x + boxes[owner[x + w - 1]].w === x + w)).length;
+    const lowest = () => {  // the lowest stretch [a, b), the leftmost of them
+      const low = Math.min(...top), a = top.indexOf(low);
+      let b = a;
+      while (b < cols && top[b] === low) b++;
+      return [low, a, b];
+    };
     for (let i = 0; i < n; i++) {
-      const floor = Math.min(...top), near = Math.round(colW * 3 / (ROW + GAP));
-      let a = top.findIndex(t => t <= floor + near), b = a;  // the stretch [a, b)
-      while (b < cols && top[b] === top[a]) b++;
-      // a stretch that is exactly one tile: that tile grows down (cover crop, at most a quarter of its height) to the
-      // neighbouring stretch's top, so the next tile spans both and no column of tiles runs down the page
+      let [low, a, b] = lowest();
+      // a stretch that is exactly one tile: that tile grows and the last tiles of the lower neighbouring stretch shrink
+      // (each within the ratios) until both end at the same line, so the next tile spans both and no column of tiles
+      // runs down the page
       const one = owner[a] >= 0 ? boxes[owner[a]] : null;
       if (one && one.x === a && one.x + one.w === b) {
-        const t2 = Math.min(...[b < cols ? top[b] : Infinity, a > 0 ? top[a - 1] : Infinity].filter(t => t > top[a]));
-        if (isFinite(t2) && t2 - top[a] <= one.h * 0.25) {
-          one.h = t2 - one.y;
-          for (let c = a; c < b; c++) top[c] = t2;
-          while (a > 0 && top[a - 1] === t2) a--;
-          while (b < cols && top[b] === t2) b++;
+        const t2 = Math.min(a > 0 ? top[a - 1] : Infinity, b < cols ? top[b] : Infinity);
+        let c = top[a - 1] === t2 ? a - 1 : b, e = c;  // the neighbouring stretch [c, e)
+        while (c > 0 && top[c - 1] === t2) c--;
+        while (e < cols && top[e] === t2) e++;
+        const side = [...new Set(owner.slice(c, e))].map(k => boxes[k]);
+        const level = side.every(box => box.x >= c && box.x + box.w <= e && box.y + box.h === t2);
+        let meet = null;
+        for (let m = t2; isFinite(t2) && m > low; m--) {  // the line nearest the neighbours' bottom that suits all
+          if (near(one.w, m - one.y) && (m === t2 || (level && side.every(box => near(box.w, m - box.y))))) { meet = m; break; }
+        }
+        if (meet !== null) {
+          one.h = meet - one.y;
+          if (meet !== t2) for (const box of side) box.h = meet - box.y;
+          for (let k = Math.min(a, c); k < Math.max(b, e); k++) top[k] = meet;
+          [low, a, b] = lowest();
         }
       }
-      const low = top[a], seg = b - a, want = Math.max(minW, Math.round(PATTERN[(i + shift) % PATTERN.length] * scale));
-      let w = seg <= maxW ? seg : seg - want >= minW ? want : Math.min(maxW, seg - minW);
-      const fits = v => v >= minW && v <= maxW && (seg - v === 0 || seg - v >= minW);
-      const under = owner[a] >= 0 ? boxes[owner[a]] : null;
-      if (under && under.x === a && w === under.w) for (const d of [1, -1, 2, -2]) if (fits(w + d)) { w += d; break; }
-      let x = seg > w && i % 2 === 1 ? b - w : a;  // every second tile at the right end of a wider stretch
-      const under2 = owner[x] >= 0 ? boxes[owner[x]] : null;
-      if (under2 && under2.x === x && under2.w === w && seg > w) x = x === a ? b - w : a;
-      let h = rowsFor(w);
-      const tol = Math.max(1, Math.round(h * 0.25));
-      for (const k of [x - 1, x + w]) {  // snap to a neighbour's bottom, unless that lines up every column
-        if (k < 0 || k >= cols) continue;
-        const d = top[k] - (low + h);
-        if (d === 0 || Math.abs(d) > tol) continue;
-        const next = top.map((t, c) => (c >= x && c < x + w ? low + h + d : t));
-        if (new Set(next).size > 1) { h += d; break; }
+      const seg = b - a, want = Math.round(WIDTHS[Math.floor(rnd() * WIDTHS.length)] * scale);
+      let best = null;
+      for (let w = minW; w <= Math.min(maxW, seg); w++) {
+        if (seg - w !== 0 && seg - w < minW) continue;  // never a stretch narrower than a tile
+        for (const x of seg > w ? [a, b - w] : [a]) {
+          const h0 = rowsFor(w);
+          let d = null;
+          for (const k of [x - 1, x + w]) {
+            const e = k >= 0 && k < cols && top[k] > low ? top[k] - low - h0 : null;
+            if (e !== null && near(w, h0 + e) && (d === null || Math.abs(e) < Math.abs(d))) d = e;
+          }
+          const cost = Math.abs(w - want) * 0.4 + rnd() * 0.5 - (d === null ? 0 : 1) + lined(x, w) * 2;
+          if (!best || cost < best.cost) best = {x, w, h: h0 + (d || 0), h0, cost};
+        }
       }
-      if (top.every((t, c) => (c >= x && c < x + w ? low + h : t) === low + h)) h += h > 6 ? -2 : 2;  // no line across
-      boxes.push({x, w, y: low, h});
-      for (let c = x; c < x + w; c++) { top[c] = low + h; owner[c] = i; }
+      if (!best) best = {x: a, w: seg, h: rowsFor(seg), h0: rowsFor(seg)};
+      boxes.push({x: best.x, w: best.w, y: low, h: best.h, h0: best.h0});
+      for (let c = best.x; c < best.x + best.w; c++) { top[c] = low + best.h; owner[c] = i; }
     }
-    return boxes;
+    const H = Math.max(...top);  // the last tiles reach the bottom when it is close
+    for (const box of boxes) {
+      const end = box.y + box.h;
+      if (end < H && near(box.w, H - box.y) && top.slice(box.x, box.x + box.w).every(t => t === end)) {
+        box.h = H - box.y;
+        for (let c = box.x; c < box.x + box.w; c++) top[c] = H;
+      }
+    }
+    let joints = 0;  // edges that line up across a tile's corner (a gutter running on)
+    for (const p of boxes) for (const q of boxes) {
+      if (q.y !== p.y + p.h || q.x >= p.x + p.w || p.x >= q.x + q.w) continue;
+      if (q.x === p.x && p.x > 0) joints++;
+      if (q.x + q.w === p.x + p.w && p.x + p.w < cols) joints++;
+    }
+    // the longest gutter piece down (a share of the height: the look of columns) and across (a share of the width)
+    const longest = (lines, size, cross, span) => {
+      let most = 0;
+      for (let l = 1; l < lines; l++) {
+        const cover = boxes.filter(box => cross(box, l)).map(span).sort((p, q) => p[0] - q[0]);
+        let at = 0;
+        for (const [s0, s1] of cover) { most = Math.max(most, s0 - at); at = Math.max(at, s1); }
+        most = Math.max(most, size - at);
+      }
+      return most / size;
+    };
+    const down = longest(cols, H, (box, x) => box.x < x && x < box.x + box.w, box => [box.y, box.y + box.h]);
+    const across = longest(H, cols, (box, y) => box.y < y && y < box.y + box.h, box => [box.x, box.x + box.w]);
+    return {boxes, joints, down, across, empty: top.reduce((sum, t) => sum + H - t, 0) / cols,
+            change: boxes.reduce((sum, box) => sum + Math.abs(box.h / box.h0 - 1), 0)};
   };
   const straight = (boxes, cols) => {  // gutters running straight across the whole gallery, down or across
     const H = Math.max(0, ...boxes.map(b => b.y + b.h));
@@ -489,10 +578,11 @@ HEAD = """
     if (!cols || !colW) return;
     const cells = [...grid.querySelectorAll('.thumbnail-item')].map(t => childOf(grid, t)).filter(Boolean);
     let best = null;
-    for (let k = 0; k < PATTERN.length; k++) {
-      const boxes = tryPlan(cells.length, cols, colW, k), s = straight(boxes, cols);
-      if (!best || s < best.s) best = {boxes, s};
-      if (s === 0) break;
+    for (let k = 0; k < PLANS; k++) {
+      const plan = tryPlan(cells.length, cols, colW, k);
+      plan.score = straight(plan.boxes, cols) * 1000 + plan.joints + 150 * plan.down + 10 * plan.across + 4 * plan.empty
+        + 20 * plan.change;
+      if (!best || plan.score < best.score) best = plan;
     }
     best.boxes.sort((p, q) => p.y - q.y || p.x - q.x);  // reading order: top, then left
     cells.forEach((cell, i) => {
@@ -502,7 +592,7 @@ HEAD = """
     });
   };
   // The picture page (".photo-mosaic"): the pictures at their own ratio (a tile crops at most about 10 %) as a mosaic on
-  // the fine grid. User 11/29: no gutter may run straight across the gallery, left to right or top to bottom; the
+  // the fine grid. No gutter may run straight across the gallery, left to right or top to bottom; the
   // first four examples (example.json "rank" 1 to 4, hand-picked) make the first row; an example marked "tile":
   // "large" (the very tall pictures) is about two cells high, one marked "small" about 3/4 of a cell, every other about
   // one cell (a fifth of the gallery's width, 140 to 300 px) give or take 8 %. The ratios come with the page
@@ -726,31 +816,49 @@ HEAD = """
   document.addEventListener('loadedmetadata', loaded, true);  // a video's aspect ratio is known
   window.addEventListener('resize', schedule);
 })();
+(() => {
+  // Side by Side: the Student and Teacher labels get the same height (one can wrap to two lines, e.g. when only one
+  // side says "precomputed"), so both results start at the same height.
+  let queued = false;
+  const even = () => {
+    queued = false;
+    for (const row of document.querySelectorAll('.carousel')) {
+      const labels = [...row.querySelectorAll('.ours-panel [data-testid="block-label"], .teacher-panel [data-testid="block-label"]')];
+      labels.forEach(l => { l.style.minHeight = ''; });
+      if (!row.classList.contains('side') || labels.length < 2) continue;
+      const h = Math.max(...labels.map(l => l.getBoundingClientRect().height));
+      labels.forEach(l => { l.style.boxSizing = 'border-box'; l.style.minHeight = `${h}px`; });
+    }
+  };
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(even); } };
+  new MutationObserver(schedule).observe(document.body,
+    {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class']});
+  window.addEventListener('resize', schedule);
+  schedule();
+})();
 </script>
 <style>
 .refs .ref-card img {cursor: zoom-in}
 .ref-zoom {font-size: 13px; padding: 1px 10px; border: 1px solid var(--border-color-primary); border-radius: 6px;
   background: var(--button-secondary-background-fill); cursor: pointer}
-.ref-zoom-overlay {position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center;
-  padding: 48px 2vw 2vh 2vw; box-sizing: border-box; background: rgba(0, 0, 0, 0.88); cursor: zoom-out}
+.ref-zoom-overlay {position: fixed; left: 0; right: 0; top: 0; height: 100vh; z-index: 10000; display: flex;
+  align-items: center; justify-content: center; box-sizing: border-box; background: rgba(0, 0, 0, 0.85); cursor: zoom-out}
 .ref-zoom-overlay .zoom-close {position: absolute; top: 6px; right: 14px; font-size: 34px; line-height: 1; color: #fff;
   background: none; border: 0; cursor: pointer}
 .ref-zoom-overlay .zoom-figure {margin: 0; display: flex; flex-direction: column; align-items: center; max-width: 100%}
-.ref-zoom-overlay .zoom-figure img {width: 96vw; height: calc(100vh - 110px); object-fit: contain}
+.ref-zoom-overlay .zoom-figure img {display: block; object-fit: contain}
 .ref-zoom-overlay figcaption {color: #f3f4f6; font-size: 15px; margin-top: 8px; text-align: center}
-.ref-zoom-overlay .ref-video {width: min(96vw, 2000px); max-height: calc(100vh - 60px); overflow: auto; margin: 0;
-  cursor: default; background: #111; border-color: #333; color: #f3f4f6}
+.ref-zoom-overlay .ref-video {margin: 0; cursor: default; background: #111; border-color: #333; color: #f3f4f6}
 .ref-zoom-overlay .ref-video {padding: 8px; border: 1px solid #333; border-radius: 8px; box-sizing: border-box}
 .ref-zoom-overlay .ref-pair {display: grid; grid-template-columns: 1fr 1fr; gap: 10px}
 .ref-zoom-overlay .ref-pair figure {margin: 0}
-.ref-zoom-overlay .ref-pair video {display: block; width: 100%; max-height: calc(100vh - 150px); background: #000}
+.ref-zoom-overlay .ref-pair video {display: block; width: 100%; background: #000}
 .ref-zoom-overlay .ref-lines {font-size: 14px; line-height: 1.5; margin-top: 6px}
 .ref-zoom-overlay .frame-readout {display: inline-block; min-width: 150px; font-weight: 600; font-variant-numeric: tabular-nums}
 .ref-zoom-overlay .ref-zoom {display: none}
 .ref-zoom-overlay .frame-step {font-size: 13px; padding: 1px 10px; margin-right: 6px; border: 1px solid #444;
   border-radius: 6px; background: #222; color: #f3f4f6; cursor: pointer}
-@media (max-width: 640px) {.ref-zoom-overlay .ref-pair {grid-template-columns: 1fr}
-  .ref-zoom-overlay .ref-pair video {max-height: calc(50vh - 80px)}}
+@media (max-width: 640px) {.ref-zoom-overlay .ref-pair {grid-template-columns: 1fr}}
 </style>
 """
 

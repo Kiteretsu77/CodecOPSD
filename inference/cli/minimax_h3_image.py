@@ -15,7 +15,7 @@ the order the prompt numbers them (`<Picture 1>`, `<Picture 2>`, ...); without `
 
 `--mode` sets the defaults of the flags below (any flag given explicitly wins; README: Modes):
     baseline   the teacher (MiniMax-H3-Image as released): no LoRA, every reference token, the released 6 steps, bf16 text encoder
-    compress   (default) Codec-OPSD: the codec gazer drops reference tokens by its threshold, VLM drop, FP8 text encoder
+    compress   (default) Codec-OPSD: codec pruning drops reference tokens by its threshold, VLM drop, FP8 text encoder
 """
 
 import argparse
@@ -63,15 +63,15 @@ def main(argv=None):
                    help="output at the first reference's aspect ratio on the 2048 x 2048 area even when --height / --width are "
                         "given (the default without them; the paper's GEdit-Bench and OmniContext runs)")
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--dense", action="store_true", help="give the student every reference token (no codec gazer)")
+    p.add_argument("--dense", action="store_true", help="give the student every reference token (no codec pruning)")
     p.add_argument("--picture-thresholds", type=float, nargs=2, metavar=("MOTION_PX", "RESIDUAL"), default=None,
-                   help="codec pruning thresholds of the pictures (default: src/codecopsd/configs/codec_gazer.yaml kinds.image, "
+                   help="codec pruning thresholds of the pictures (default: src/codecopsd/configs/codec_pruning.yaml kinds.image, "
                         "4.0 1.5); a token is kept when its motion reaches MOTION_PX or its mean |residual| exceeds RESIDUAL")
     p.add_argument("--vlm-drop", choices=["auto", "on", "off", "dit"], default="auto",
-                   help="the student's text encoder reads only the gazed vision tokens (auto / on: the picture thresholds x "
+                   help="the student's text encoder reads only the kept vision tokens (auto / on: the picture thresholds x "
                         "--vlm-scale; dit: exactly the transformer's tokens; off: every vision token)")
     p.add_argument("--vlm-scale", type=float, default=None,
-                   help="the picture threshold scale of the text encoder mask (default 0.25, codec_gazer.yaml vlm_drop)")
+                   help="the picture threshold scale of the text encoder mask (default 0.25, codec_pruning.yaml vlm_drop)")
     p.add_argument("--offload", choices=["auto", "model", "none"], default="auto",
                    help="auto (default): none on a GPU of 150 GB or more (B200), else model; model: one model on the GPU "
                         "at a time; none: every model stays on the GPU")
@@ -83,7 +83,7 @@ def main(argv=None):
                         "models/, else one saved by python -m inference.vlm_fp8); none: convert the bf16 release at "
                         "load (needs its 66 GB in CPU memory)")
     p.add_argument("--save-masks", default=None,
-                   help="save the codec gazer's masks (bool, True = token kept, one array per reference) to this .npz")
+                   help="save the codec pruning masks (bool, True = token kept, one array per reference) to this .npz")
     p.add_argument("--attention", choices=list(BACKENDS), default="auto",
                    help="the transformer's attention kernel (README: Acceleration); all exact")
     p.add_argument("--out", default="out.png")
@@ -110,10 +110,10 @@ def main(argv=None):
     start = time.perf_counter()
     image = pipe(
         args.prompt if args.prompt is not None else open(args.prompt_file).read(), images,
-        height=height, width=width, gaze=False if args.dense else None,
+        height=height, width=width, prune=False if args.dense else None,
         vlm_drop={"auto": None, "on": True, "off": False, "dit": True}[args.vlm_drop],
         vlm_picture_scale="dit" if args.vlm_drop == "dit" else args.vlm_scale,
-        gaze_overrides={"image": dict(zip(("motion_px", "residual"), args.picture_thresholds))}
+        prune_overrides={"image": dict(zip(("motion_px", "residual"), args.picture_thresholds))}
         if args.picture_thresholds else None,
         generator=torch.Generator().manual_seed(args.seed),  # CPU noise: the same image on every GPU type
     ).images[0]
@@ -123,7 +123,7 @@ def main(argv=None):
     if args.save_masks and counts.get("masks"):
         save_masks(args.save_masks, counts["masks"])
     print(f"mode {args.mode}: {drop_line(counts)}")
-    print(stage_times(getattr(pipe, "timings", None)))  # the codec gazer runs on the CPU while the VAE encodes
+    print(stage_times(getattr(pipe, "timings", None)))  # codec pruning runs on the CPU while the VAE encodes
     print(memory_line(pipe, seconds))
 
 

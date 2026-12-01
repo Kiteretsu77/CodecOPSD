@@ -65,7 +65,7 @@ The student rolls out on the 16-step grid of the released scheduler. Settings:
 | Option | Meaning |
 |---|---|
 | `--fsdp auto` / `on` / `off` | shard the frozen transformer, the LoRA, and its optimizer states over the GPUs (auto: on below 120 GB per GPU) |
-| `--live-gaze on` / `off` | the DataLoader workers run codec pruning again on every reference, checked against the encoded masks (default on) |
+| `--live-prune on` / `off` | the DataLoader workers run codec pruning again on every reference, checked against the encoded masks (default on) |
 | `--workers N` | DataLoader workers per GPU (default 2) |
 | `--deterministic` | deterministic attention backward: two runs repeat bit for bit (slower backward) |
 | `--init-lora x.safetensors` | start from a LoRA |

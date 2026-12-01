@@ -53,7 +53,7 @@ def run_one(name, who, report, call, steps_key):
         set_lora(pipe, who == "student")
         STATE.update(denoise=0.0, calls=0, work=dict(enc=[0, 0], dec=[0, 0]))  # the progress bar's counts (`count_work`)
         key = steps_key(pipe)
-        result = None
+        result = failure = None
         try:
             report.start(WHO[who], STEPS.get(key, 6))
             resident = torch.cuda.memory_allocated() / 2**30
@@ -61,8 +61,9 @@ def run_one(name, who, report, call, steps_key):
             t = time.perf_counter()
             try:
                 result = call(pipe)
-            except torch.OutOfMemoryError:
-                pass  # the frames of the failed call are freed when this block ends
+            except torch.OutOfMemoryError as e:  # the frames of the failed call are freed when this block ends
+                if state.EXTREME is not None:  # the extreme page: the refusal's reason, or the stage that ran out
+                    failure = state.EXTREME.failure(e, pipe)
             total = time.perf_counter() - t
         finally:
             report.end()
@@ -72,9 +73,10 @@ def run_one(name, who, report, call, steps_key):
             gc.collect()
             torch.cuda.empty_cache()
             if budget_gib():  # a page with a GPU memory budget says so under the outputs, the other result stays
-                report.log(f"{WHO[who]}: out of GPU memory within the {budget_gib():g} GB budget")
+                report.log(f"{WHO[who]}: " + (failure["reason"] if failure else
+                                               f"out of GPU memory within the {budget_gib():g} GB budget"))
                 return dict(oom=True, result=None, denoise=None, total=total, calls=0, refs=[], drop=None,
-                            gpu=torch.cuda.get_device_name())
+                            gpu=torch.cuda.get_device_name(), **(failure or {}))
             raise gr.Error("Out of GPU memory: use fewer or smaller references, fewer frames or a smaller output.")
         denoise, calls = STATE["denoise"], STATE["calls"]  # read before the next request resets them
         clock = getattr(pipe, "clock", None)
@@ -179,10 +181,11 @@ def run_image_raw(prompt, files, size, strategy, picture_motion, picture_residua
     def call(who):
         def go(pipe):
             STATE["images"], STATE["sources"] = images, sources
-            # Ours: codec pruning with this request's thresholds and VLM mode; the Teacher (gaze off) reads every token
-            return pipe(prompt, images, height=height, width=width, gaze=who == "student", vlm_drop=codec["vlm"] != "off",
+            # Ours: codec pruning with this request's thresholds and VLM mode; the Teacher (pruning off)
+            # reads every token
+            return pipe(prompt, images, height=height, width=width, prune=who == "student", vlm_drop=codec["vlm"] != "off",
                         vlm_picture_scale="dit" if codec["vlm"] == "dit" else codec["vlm_scale"],  # "off": vlm_drop False
-                        gaze_overrides=codec["overrides"],
+                        prune_overrides=codec["overrides"],
                         generator=torch.Generator().manual_seed(seed)).images[0]
         return go
 
@@ -301,11 +304,11 @@ def run_video_raw(prompt, files, size, frames, strategy, video_drop, video_motio
             STATE["sources"] = sources
             out = pipe(prompt, references, height=height, width=width, num_frames=frames,
                        # Ours: codec pruning with this request's setting (video_drop None = the threshold decision
-                       # alone); the Teacher (gaze off) reads every token
-                       gaze=who == "student", video_drop=codec["video_drop"], gaze_overrides=codec["overrides"],
+                       # alone); the Teacher (pruning off) reads every token
+                       prune=who == "student", video_drop=codec["video_drop"], prune_overrides=codec["overrides"],
                        vlm_drop={"dit": "dit", "off": False}.get(codec["vlm"], codec["vlm_scale"]),  # the mode the setting resolved
                        generator=torch.Generator().manual_seed(seed), **({"audio": True} if audio else {}),
-                       **({"num_inference_steps": state.ARGS.steps} if getattr(pipe, "sampler", None) == "flash" else {}))
+                       **(state.EXTREME.request_kwargs(pipe) if state.EXTREME is not None else {}))
             return (out.frames[0], out.audio, out.sampling_rate) if audio else out.frames[0]
         return go
 
@@ -323,11 +326,10 @@ def run_video_raw(prompt, files, size, frames, strategy, video_drop, video_motio
             path = str(OUT / f"{state.VIDEO}_{who}_{int(time.time())}.mp4")
             report.stage("Finish: writing the video file")
             t = time.perf_counter()
-            if audio:  # the frames, then the soundtrack muxed in (AAC)
-                from codecopsd.pipelines.minimax_h3_ref2va import add_audio_track
+            if audio:  # the frames, then the soundtrack muxed in (AAC); the Audio switch is the extreme page's only
                 frames_out, soundtrack, rate = run["result"]
                 export_to_video(frames_out, path, fps=24)
-                add_audio_track(path, soundtrack, rate)
+                state.EXTREME.add_audio_track(path, soundtrack, rate)
             else:
                 export_to_video(run["result"], path, fps=24)
             run["clock"].add("write the video file (mp4)", time.perf_counter() - t)

@@ -7,8 +7,8 @@
 # CodecOPSD training of a MiniMax-H3 student (scripts/train_minimax_h3_ref2va.py): the recipe of the released student.
 #
 # Teacher = the released Ref2VA transformer, frozen, every reference token, full attention.
-# Student = the same frozen weights + a LoRA on the reference rows, given only the reference tokens the codec gazer keeps
-# (configs/codec_gazer.yaml). The two share one copy of the weights: the teacher is the student with the LoRA off.
+# Student = the same frozen weights + a LoRA on the reference rows, given only the reference tokens codec pruning keeps
+# (configs/codec_pruning.yaml). The two share one copy of the weights: the teacher is the student with the LoRA off.
 # No ground-truth video: the teacher's prediction at the student's own state is the target.
 
 lora:
@@ -20,10 +20,10 @@ lora:
 
 codecopsd:
   rollout_steps: 16          # the student samples on the 16-step grid of the released scheduler (shift 12)
-  vlm_drop: true             # the student's text encoder reads only the gazed vision tokens (configs/codec_gazer.yaml
+  vlm_drop: true             # the student's text encoder reads only the kept vision tokens (configs/codec_pruning.yaml
                              # vlm_drop); the teacher reads every one
   # Per update one k is drawn uniformly from [0, rollout_steps), the same on every GPU (no GPU waits for a longer
-  # rollout): the student takes k Euler steps from noise without gradients (LoRA on, gazed references), then at that
+  # rollout): the student takes k Euler steps from noise without gradients (LoRA on, pruned references), then at that
   # state x_k both models predict the velocity; loss = MSE(student, teacher) over the generated video rows, float32.
   # The last step (sigma 0.44 -> 0) is never a supervised state. No guidance anywhere (the released model is
   # guidance-distilled).
@@ -39,7 +39,7 @@ optimizer:                   # AdamW on the LoRA only (our runs used 8-bit AdamW
 batch:
   per_gpu: 1                 # one packed sample per GPU (lengths differ per sample)
   gradient_accumulation: 2   # our runs: 7 GPUs x 1 x 2 = 14 samples per update
-updates: 2000                # the released student: 3,000 updates of 14 samples (docs/training.md); ablations 1,000
+updates: 3000                # the released student: 3,000 updates of 14 samples (docs/training.md); ablations 1,000
 save_every: 100              # updates
 seed: 42                     # data order, rollout noise and k
 
@@ -54,4 +54,4 @@ memory:                      # per training GPU, the full 62 GB transformer in b
   # transformer 62 GB + LoRA 2.6 GB + its gradients 2.6 GB + AdamW states 5.2 GB (1.3 GB with 8-bit AdamW)
   # + activations: an 80 GB GPU is not enough; we trained on H200 (141 GB) and B200 (180 GB).
   # The text encoder and the VAE do not run in the training loop: `encode` stores every sample's text embedding, reference
-  # latents and gazer masks first.
+  # latents and codec pruning masks first.

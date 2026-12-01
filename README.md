@@ -22,8 +22,8 @@
 <p align="center">
 <a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Models&message=H3-Ref2VA&color=orange"></a>
 <a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Models&message=H3-Image&color=orange"></a>
-<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Ref2VA&color=orange"></a>
-<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Image&color=orange"></a>
+<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Ref2VA&color=1f4e9c"></a>
+<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Image&color=1f4e9c"></a>
 </p>
 
 Sequence-wise generators (MiniMax-H3 Ref2VA, MiniMax-H3-Image, Qwen-Image 2.1, FLUX 3 Image Klein) append every
@@ -117,13 +117,15 @@ on its own rollouts from the teacher, which sees every condition token:
 
 ## <a name="news"></a> News 🔥
 
-- **2026-11**: Code release: inference and training of CodecOPSD for MiniMax-H3 Ref2VA and MiniMax-H3-Image, one-line
+- **2026-11-22**: Code release: inference and training of CodecOPSD for MiniMax-H3 Ref2VA and MiniMax-H3-Image, one-line
   inference, and Gradio demos.
-- **2026-11**: [Project page](https://kiteretsu77.github.io/CodecOPSD_website/) with the Ref2VA and image galleries.
-- **2026-11**: Models on Hugging Face ([H3-Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA),
-  [H3-Image](https://huggingface.co/HikariDawn/CodecOPSD-H3-Image)) and Hugging Face Spaces
-  ([H3-Ref2VA](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA),
-  [H3-Image](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image)).
+- **2026-11-23**: [Project page](https://kiteretsu77.github.io/CodecOPSD_website/) with the Ref2VA and image galleries.
+- **2026-11-24**: H3-Ref2VA on Hugging Face: [model](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) and
+  [Space](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA).
+- **2026-11-27**: H3-Image on Hugging Face: [model](https://huggingface.co/HikariDawn/CodecOPSD-H3-Image) and
+  [Space](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image).
+- **2026-11-30**: Fully optimized MiniMax-H3 Ref2VA for edge GPUs (12 to 32 GB): see [Consumer GPUs](#consumer_gpus).
+- [ ] ComfyUI version
 - [ ] Check the training code
 - [ ] Extend to Cosmos 3 Nano
 - [ ] Extend to Qwen-Image 2.1
@@ -165,23 +167,30 @@ python app.py ref2va
 python app.py ref2image
 ```
 
-<a name="consumer_gpus"></a>**Consumer GPUs:** MiniMax-H3 $\color{#4493F8}{\textsf{Ref2VA}}$, optimized for RTX 3090, 4090 and 5090
+<a name="consumer_gpus"></a> $\color{#4493F8}{\boldsymbol{\mathsf{Consumer\ GPUs}}}$**:** MiniMax-H3 Ref2VA, optimized for RTX 3090, 4090 and 5090
 
 ```bash
 python app.py ref2va_extreme
 ```
 
+Supports 12 to 32 GB GPUs: tested on the RTX 4070 (12 GB), RTX 5060 Ti (16 GB), RTX 3090 and 4090 (24 GB), and RTX 5090
+(32 GB).
+
+On an $\color{#1a7f37}{\textsf{RTX 5090}}$: $\color{#4493F8}{\textsf{≈ 31 s end to end}}$ for a 5 s 480p video with multiple
+references, with nearly 2x faster denoising.
+
 Every demo prints a public link when it starts: open it and click an example. The first launch downloads the models.
 
-What the extreme app changes from the standard one ([docs/consumer_gpus.md](docs/consumer_gpus.md)):
+What the extreme app has ([docs/consumer_gpus.md](docs/consumer_gpus.md)):
 
-- **Transformer:** [HyperFlow H3 Flash](https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash) (INT8 and low rank,
-  16 GB), 4 steps, instead of MiniMax-H3 with Pika H3 Flex, 6 steps; the same CodecOPSD LoRA.
-- **Reference encoder:** TAEH3, a small encoder, instead of the released VAE encoder; the released VAE still decodes.
-- **GPU memory:** one plan per card size (12, 16, 24, 32 GB), picked automatically; only the running model sits on the
-  GPU, and on 24 GB and smaller cards Flash's blocks are streamed in one by one.
-- **CPU memory:** the waiting models are page-locked; with less than 64 GB, the VLM is read from the page cache.
-- **Kernels:** the attention, INT8 and FP8 kernels are chosen for each RTX generation (30, 40, 50).
+- INT8 MiniMax-H3 Ref2VA ([Comfy-Org](https://huggingface.co/Comfy-Org/MiniMax-H3)) with the 4-step
+  [pi-H3](https://huggingface.co/Lakonik/pi-H3) adapter
+- TAEH3 encoder and [Sol-H3-VAE](https://huggingface.co/Efficient-Large-Model/Sol-H3-VAE) decoder
+- Automatic GPU memory plans with per-request block streaming
+- Page-locked CPU offload
+- [SageAttention2](https://github.com/thu-ml/SageAttention) (when installed), fused Triton kernels, INT8 and FP8 kernels
+  per RTX generation
+- Optional audio
 
 <details>
 <summary>Model weights and storage, demo options</summary>
@@ -190,12 +199,12 @@ What the extreme app changes from the standard one ([docs/consumer_gpus.md](docs
 |---|---|---|---|
 | Video | 80 GB or more | 128 GB | 115 GB |
 | Image | 80 GB or more | 128 GB | 104 GB |
-| Consumer GPUs | 12 to 32 GB | 64 GB | 62 GB |
+| Consumer GPUs | 12 to 32 GB | 64 GB | 71 GB |
 
 - Weights go to `models/` (a symlink to a larger disk works): the released models at pinned revisions, our LoRAs and
   examples from [CodecOPSD-H3-Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) and
   [CodecOPSD-H3-Image](https://huggingface.co/HikariDawn/CodecOPSD-H3-Image). All three demos share the FP8 VLM and
-  take 203 GB together; `python -m codecopsd.download --dry-run` lists every file.
+  take 212 GB together; `python -m codecopsd.download --dry-run` lists every file.
 - `--no-share`: a local page only; `--no-download`: no downloads.
 - "Where the time went" under each result lists the stages; outputs/app/stats.jsonl keeps one line per run.
 
@@ -214,7 +223,7 @@ python inference/generate.py minimax_h3_ref2va --prompt-file prompt.txt \
     --reference man.jpg --reference street.jpg --reference camera.mp4 --out out.mp4
 ```
 
-On a 12 to 32 GB GPU: `python inference/generate.py h3_flash_ref2va` ([Consumer GPUs](docs/consumer_gpus.md)).
+On a 12 to 32 GB GPU: `python inference/generate.py minimax_h3_ref2va_extreme` ([Consumer GPUs](docs/consumer_gpus.md)).
 
 <details>
 <summary>Python, settings, bundled examples</summary>
@@ -245,15 +254,15 @@ export_to_video(video, "output.mp4", fps=24)
 | Output size, height x width | `--height`, `--width` | 480 x 832 (480p); 768 x 1344 = 768p |
 | Frames, 24 fps, 17n + 5 | `--frames` | 124 (5.2 s), up to 243 |
 | Seed | `--seed` | 42 |
-| Sampler | `--sampler` | `pika`: Pika H3 Flex, 6 steps (`fasth3`: 8 steps, `flash`: HyperFlow H3 Flash, 6 steps, `base`: 50 steps) |
+| Sampler | `--sampler` | `pika`: Pika H3 Flex, 6 steps (`base`: 50 steps) |
 | Video references | `--video-drop` | `0.7`: drop 70 % (recommended) |
 | Codec thresholds, videos | `--video-thresholds MOTION_PX RESIDUAL` | 5.0 1.0 |
 | Codec thresholds, pictures | `--picture-thresholds MOTION_PX RESIDUAL` | 4.0 1.5 |
 | Text encoder pruning | `--vlm-drop`, `--vlm-scale` | pictures: the thresholds x 0.25; videos: the transformer's tokens |
 | Text encoder weights | `--text-encoder` | `fp8` |
 | Attention | `--attention` | `auto`: cuDNN on H100 / H200 / B200, SDPA on A100 |
-| GPU placement | `--offload` | `auto`: every model on the GPU from 150 GB (`flash`: 64 GB), else one at a time (`flash`: `pinned`) |
-| GPU memory plan | `--gpu-memory` | the GPU's own; `16`, `24` or `32` plans for (and caps the process to) that card ([Consumer GPUs](#consumer_gpus)) |
+| GPU placement | `--offload` | `auto`: every model on the GPU from 150 GB, else one at a time |
+| GPU memory | `--gpu-memory` | the GPU's own; a smaller number caps the process to it, to check that a run fits |
 | Time per stage | `--stats` | off: prints where the seconds went, stage by stage |
 | Mode | `--mode` | `compress`: CodecOPSD (`baseline`: the teacher, every token) |
 
@@ -320,24 +329,20 @@ Bundled image examples: every folder in `assets/examples/minimax_h3_image/` (`de
 On top of CodecOPSD (codec pruning and the CodecOPSD LoRA), every item below is merged into this repo and on by default:
 
 - Text encoder (VLM) pruning: it reads the kept vision tokens
-- Few-step sampler: Pika H3 Flex, 6 steps (`--sampler fasth3`: FastH3 Omni 8-Step)
+- Few-step sampler: Pika H3 Flex, 6 steps
 - FP8 text encoder
 - Video VAE decoder in bf16
 - AdaLN as per-timestep tables: less GPU memory, same output
 - Attention kernel per GPU: cuDNN on H100 / H200 / B200, SDPA on A100
 - GPU placement: every model resident from 150 GB, else model offload or block streaming (`--offload`)
-- 16-32 GB GPUs (`--sampler flash`): HyperFlow H3 Flash in place of the released transformer (the CodecOPSD LoRA runs
-  on its 49 blocks unchanged), one model on the GPU at a time from page-locked memory, the text encoder and (24 / 16 GB)
-  Flash's blocks streamed in while they run ([Consumer GPUs](docs/consumer_gpus.md))
+- 12 to 32 GB GPUs: the extreme path with its own transformer choices ([Consumer GPUs](docs/consumer_gpus.md))
 
 | `--sampler` | Files (next to `MiniMax-H3-Ref2VA/`) | Steps |
 |---|---|---|
 | `pika` (default) | [Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex) `Pika-H3-Flex/ref2va/adapter.safetensors` | 6 |
-| `fasth3` | [FastH3 Omni 8-Step](https://huggingface.co/FastVideo/FastVideo-FastH3-Omni-8-Step-V1) `FastH3-Omni-8step/` | 8 |
-| `flash` | [HyperFlow H3 Flash](https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash) `hyperflow-h3-flash/ref2va_int8_convrot/` (replaces the transformer) | 6 |
 | `base` (baseline) | none | 50 |
 
-Both few-step samplers reproduce their release bit for bit. Codec pruning runs on the CPU while the GPU encodes the
+Pika H3 Flex reproduces its release bit for bit. Codec pruning runs on the CPU while the GPU encodes the
 same references with the VAE, so it always finishes first; latents, masks, and text embeddings are bit-identical in
 every GPU placement.
 
@@ -368,22 +373,22 @@ the least informative first. Everything below is already the default, so nothing
 **Condition videos** (sketch, surface normal, depth, edge, ...): the threshold, for an almost lossless drop (the
 output stays as close to the full-token one as a change of seed). Regular conditions share one setting; sparse marks
 get lower thresholds so that their small moving parts stay. Pass the `kind` to `drop_mask` (all in
-[`codec_gazer.yaml`](src/codecopsd/configs/codec_gazer.yaml), `conditions`):
+[`codec_pruning.yaml`](src/codecopsd/configs/codec_pruning.yaml), `conditions`):
 
 | Condition | `kind` | Motion px / residual | Why |
 |---|---|---|---|
 | Regular: sketch, surface normal, depth, edge, segmentation, human pose, dense tracks, grayscale, inpainting, outpainting, given frames | `"video"` (default) | 5 / 1.0 | dense maps |
-| Motion tracks | `"motion_track"` | 2 / 0.5 | small markers that move a little |
+| Motion tracks | `"motion_track"` | 1 / 0.5 | small markers that move a little |
 | Boxes | `"bbox"` | 1 / 0.1 | flat shapes, only the corners move |
 | Blur, low resolution | `"degradation"` | 5 / 1.0, x264 preset veryfast | a finer motion search on degraded footage |
 
 Motion px at 480 x 640, scaled with the size. Flags and Python calls: [docs/mask_settings.md](docs/mask_settings.md).
 
-Prune the tokens of any condition in a few lines (`python tests/test_drop_mask.py` checks it):
+Prune the tokens of any condition in a few lines (`python inference/test_drop_mask.py` checks it):
 
 ```python
 import torch
-from codecopsd.codec_gazer import drop_mask
+from codecopsd.codec_pruning import drop_mask
 
 video = torch.rand(124, 3, 480, 832) * 2 - 1   # a condition video [T, 3, H, W], float in [-1, 1] or uint8
 picture = torch.rand(3, 1536, 1536) * 2 - 1    # a condition picture [3, H, W]
@@ -410,29 +415,34 @@ The token grid follows MiniMax-H3's VAE (32 x 32 pixels per token); for another 
 app.py                            the Gradio demos: python app.py ref2va | ref2va_extreme (the default) | ref2image
 inference/
   generate.py                     one-line inference of every model (bundled examples or your own inputs)
-  cli/                            each model's command line: minimax_h3_ref2va.py, minimax_h3_image.py, cosmos3.py
+  cli/                            each model's command line: minimax_h3_ref2va.py, minimax_h3_ref2va_extreme.py,
+                                  minimax_h3_image.py, cosmos3.py
   demo/                           the Gradio demo, one module per part (demo/__init__.py lists them)
   load.py                         the models, building a pipeline, offload (shared)
-  extreme.py                      the 12 to 32 GB path only: GPU memory plans, HyperFlow H3 Flash setup
+  extreme/                        the consumer GPU path only (app.py ref2va_extreme): transformer choices (pi-H3,
+                                  Pika H3 Flex, HyperFlow H3 Flash), memory plans, INT8 and fused kernels,
+                                  SageAttention2, TAEH3, the Sol-H3-VAE decoder
   hardware.py                     the GPU, CPU memory and kernels of this machine (python -m inference.hardware)
   examples.py, utils.py           the bundled examples' flags; dropped-token counts, run summary lines
+  vlm_fp8.py                      saves the FP8 VLM once from the bf16 release (python -m inference.vlm_fp8)
+  test_drop_mask.py               drop_mask on synthetic inputs (CPU, about 20 s)
 assets/examples/                  bundled examples: <model>/<name>/example.json + prompt.txt (media downloaded on first use)
 docs/                             codec_pruning.md, mask_settings.md, training.md, consumer_gpus.md
 src/codecopsd/
-  codec_gazer/                    codec pruning: drop_mask, submit_gaze, README
-  configs/                        every setting, commented (codec_gazer.yaml: the thresholds and the priority drop)
+  codec_pruning/                  codec pruning: drop_mask, submit_prune, README
+  configs/                        every setting, commented (codec_pruning.yaml: the thresholds and the priority drop)
   download.py                     the first-use download into models/ and assets/examples/refs/
   attention.py                    attention kernels of the transformer
   offload.py                      pinned model offload, layer streaming
   stats.py                        where the seconds of a request go, stage by stage
-  models/                         condition-row LoRA transformers, FP8 linears, HyperFlow H3 Flash (hyperflow_flash/)
+  models/                         condition-row LoRA transformers, FP8 linears
   pipelines/minimax_h3_ref2va/    Ref2VA (reference to video): MiniMaxH3CodecOPSDPipeline, few-step samplers, VLM drop
   pipelines/minimax_h3_image/     reference to image: MiniMaxH3ImageCodecOPSDPipeline
 scripts/
   train_minimax_h3_ref2va.py      training for MiniMax-H3 Ref2VA (encode, train)
   train_minimax_h3_image.py       training for MiniMax-H3-Image (encode, train)
   convert_minimax_h3_lora.py      training checkpoint -> LoRA (.safetensors), both models
-tests/test_drop_mask.py           drop_mask on synthetic inputs (CPU, about 20 s)
+  download_examples.py            the bundled examples' media into assets/examples/refs/
 ```
 
 </details>
@@ -451,11 +461,11 @@ publish papers and results built on it. Commercial use needs a license from us: 
 [LICENSE](LICENSE).
 
 The models keep their own licenses: MiniMax-H3, MiniMax-H3-Image, and the weights built on them (the CodecOPSD LoRAs,
-Pika H3 Flex, FastH3, HyperFlow H3 Flash) are under the MiniMax Community License
+Pika H3 Flex, pi-H3, Comfy-Org's INT8 MiniMax-H3, HyperFlow H3 Flash) are under the MiniMax Community License
 ([MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE),
 [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE)).
-`src/codecopsd/models/transformers/hyperflow_flash/` is HyperFlow H3 Flash's model code, unchanged, under its own Apache
-2.0 License (Video Rebirth, [hyperflow-h3-flash](https://github.com/Video-Rebirth/hyperflow-h3-flash)).
+`inference/extreme/models/hyperflow_flash/` and `inference/extreme/models/int8.py` are HyperFlow H3 Flash's model
+code, under its own Apache 2.0 License (Video Rebirth, [hyperflow-h3-flash](https://github.com/Video-Rebirth/hyperflow-h3-flash)).
 
 Users are responsible for their use of the code, the models, and the generated content, and should follow the
 applicable laws and the licenses above. The authors are not responsible for any misuse.
@@ -473,7 +483,7 @@ applicable laws and the licenses above. The authors are not responsible for any 
 
 We thank MiniMax for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) and
 [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image), Pika for
-[Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex), and FastVideo (Hao AI Lab) for
-[FastH3 Omni 8-Step](https://huggingface.co/FastVideo/FastVideo-FastH3-Omni-8-Step-V1), and Video Rebirth for
+[Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex), Lakonik for [pi-H3](https://huggingface.co/Lakonik/pi-H3),
+Comfy-Org for the [INT8 MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3), and Video Rebirth for
 [HyperFlow H3 Flash](https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash). Our code builds on
 [diffusers](https://github.com/huggingface/diffusers), and codec pruning uses FFmpeg and x264.

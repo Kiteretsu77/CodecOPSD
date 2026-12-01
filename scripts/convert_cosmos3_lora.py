@@ -6,7 +6,7 @@ Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
 Convert a Cosmos 3 CodecOPSD training checkpoint (.pt) into the LoRA file loaded by `load_condition_lora` (safetensors).
 
-The training checkpoint also stores the full training config; only the LoRA rank / alpha, the token gazer and the
+The training checkpoint also stores the full training config; only the LoRA rank / alpha, the token pruning and the
 sampler settings are kept. The settings the pipeline implements are checked first, so a checkpoint trained differently
 fails here instead of running with the wrong inputs. All-zero factors (the projections of the last layer whose condition
 rows are never read) are left out.
@@ -25,7 +25,7 @@ from codecopsd.configs import load
 
 KEY = re.compile(r"layers\.(\d+)\.(self_attn\.(?:add_q_proj|add_k_proj|add_v_proj|to_add_out)|"
                  r"mlp_moe_gen\.(?:gate_proj|up_proj|down_proj))\.lora_([AB])\.weight")
-GAZERS = {"codec_gazer.fully_droppable_res_meanmax": "codec"}
+PRUNING_METHODS = {"codec_gazer.fully_droppable_res_meanmax": "codec"}
 # Titan condition names of the training config -> the Cosmos 3 task / control they train (configs/cosmos3.yaml)
 CONDITIONS = {"text": None, "cosmos_edge": "edge", "degradation": "blur", "cosmos_depth": "depth", "segmentation": "seg",
               "cosmos_i2v": "i2v", "cosmos_continuation": "continuation", "cosmos_v2a": "v2a",
@@ -49,12 +49,12 @@ def main():
     if adapter.get("type") != "cosmos3_lora":
         wrong["adapter.type"] = adapter.get("type")
     data = [task["data"] for task in config["tasks"]["definitions"].values()]
-    gazers = {d.get("use_sparse_token") for d in data}
+    methods = {d.get("use_sparse_token") for d in data}
     plain = {"version": "1.1.3", "video": None, "image": None}
     other = [d.get("codec_gazer_thresholds") for d in data if d.get("codec_gazer_thresholds") != plain]
     other += [d["token_grid"] for d in data if d.get("token_grid")]
-    if len(gazers) != 1 or not gazers <= GAZERS.keys() or other:
-        wrong["gazer"] = (gazers, other)
+    if len(methods) != 1 or not methods <= PRUNING_METHODS.keys() or other:
+        wrong["pruning"] = (methods, other)
     names = [c["name"] for d in data for c in d["conditions"]]
     unknown = [n for n in names if n not in CONDITIONS]
     if unknown:
@@ -75,7 +75,7 @@ def main():
     tasks = sorted({CONDITIONS[n] for n in names if CONDITIONS[n]})
     metadata = {
         "lora_rank": str(adapter["lora_rank"]), "lora_alpha": str(float(adapter["lora_alpha"])),
-        "gazer": GAZERS[gazers.pop()], "tasks": json.dumps(tasks), "step": str(ckpt.get("step")),
+        "gazer": PRUNING_METHODS[methods.pop()], "tasks": json.dumps(tasks), "step": str(ckpt.get("step")),
     }
     save_file(tensors, args.output, metadata=metadata)
     print(f"{args.output}: {len(tensors)} tensors ({len(zero)} all-zero projections left out), "

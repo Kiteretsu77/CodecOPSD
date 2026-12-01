@@ -49,15 +49,15 @@ from transformers import (
     AutoModelForImageTextToText, AutoProcessor, PreTrainedModel, PreTrainedTokenizerBase, ProcessorMixin,
 )
 
-from ...codec_gazer import MINIMAX_H3, submit_gaze
+from ...codec_pruning import MINIMAX_H3, submit_prune
 from ...configs import load
 from ...download import count_lora_load
-from ...models import H3FlashCodecOPSDTransformer3DModel, MiniMaxH3CodecOPSDTransformer3DModel, text_encoder_to_fp8
+from ...models import MiniMaxH3CodecOPSDTransformer3DModel, text_encoder_to_fp8
 from ...models.fp8_linear import load_fp8_text_encoder
 from ...offload import offload_all, pinned_model_offload
 from ...stats import Clock
 from .pipeline_output import MiniMaxH3CodecOPSDPipelineOutput
-from .samplers import SAMPLERS, audio_schedule, few_step, load_fasth3_transformer, load_pika_adapter
+from .samplers import SAMPLERS, few_step, load_pika_adapter
 from .vlm_drop import drop_vision_rows, vision_token_keep
 
 CONFIG = load("minimax_h3_ref2va")  # src/codecopsd/configs/minimax_h3_ref2va.yaml
@@ -172,7 +172,7 @@ def load_reference(path, num_frames=None):
 def map_references(fn, *iterables):
     """`[fn(*args) for args in zip(*iterables)]` on threads, the results in the same order: the reference files are
     read and resized at the same time (PIL and the ffmpeg reader release the interpreter lock), with the same results.
-    At most half the CPU cores, since the codec gazer runs x264 and its reader on the CPU right after; it is never
+    At most half the CPU cores, since codec pruning runs x264 and its reader on the CPU right after; it is never
     nested (`normalize_references` runs its resizes as a second flat list), so that caps every thread it starts. One
     after the other with CODECOPSD_SERIAL_REFERENCES=1 in the environment, or when the same object is given twice (PIL
     reads a picture from its file on first use, which two threads must not do at once)."""
@@ -189,34 +189,34 @@ def map_references(fn, *iterables):
 
 def stage_times(timings):
     """One line on where the reference encoding of a request went (`pipe.timings` after a call): preparing the
-    references, the VAE, the text encoder, and the codec gazer, which runs on the CPU while the VAE encodes. Every part is a
+    references, the VAE, the text encoder, and codec pruning, which runs on the CPU while the VAE encodes. Every part is a
     duration; when the stages run one after the other the printed total is the sum of the printed parts."""
     t = timings or {}
     if not t:
         return ""
     r = lambda key: round(t.get(key) or 0.0, 1)
     vae = f"VAE {r('vae'):.1f} s" if t.get("vae") else "no reference to encode"
-    gazer = (f"; the codec gazer ran {r('gaze'):.1f} s on the CPU during the VAE (waited {r('gaze_wait'):.1f} s for it)"
-             if t.get("gaze") else "")
+    pruning = (f"; codec pruning ran {r('prune'):.1f} s on the CPU during the VAE (waited {r('prune_wait'):.1f} s "
+               "for it)" if t.get("prune") else "")
     back = r("offload")
     if t.get("text_parallel"):
         return (f"references {t['encode']:.1f} s: preparing {r('prepare'):.1f} s, then {vae} and the text encoder "
-                f"{r('text'):.1f} s at the same time{gazer}")
-    parts = [("preparing", r("prepare")), (vae, None), ("waiting for the codec gazer", r("gaze_wait") if t.get("gaze") else None),
+                f"{r('text'):.1f} s at the same time{pruning}")
+    parts = [("preparing", r("prepare")), (vae, None), ("waiting for codec pruning", r("prune_wait") if t.get("prune") else None),
              ("text encoder", r("text")), ("text encoder back to the CPU", back or None)]
-    total = r("prepare") + r("vae") + (r("gaze_wait") if t.get("gaze") else 0.0) + r("text") + back
+    total = r("prepare") + r("vae") + (r("prune_wait") if t.get("prune") else 0.0) + r("text") + back
     shown = " + ".join(f"{name} {v:.1f} s" if v is not None else name for name, v in parts if v is not None or name == vae)
-    return f"references {total:.1f} s = {shown}{gazer}"
+    return f"references {total:.1f} s = {shown}{pruning}"
 
 
 class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
     r"""MiniMax-H3 reference-to-video (pictures and videos as references) with a CodecOPSD student condition LoRA.
 
     The CodecOPSD student is a LoRA on the reference rows of the released Ref2VA transformer, distilled on-policy from the
-    released model on only the reference tokens the codec gazer keeps. Without a LoRA (or with `gaze=False` and the
+    released model on only the reference tokens codec pruning keeps. Without a LoRA (or with `prune=False` and the
     LoRA off) the pipeline is the released model with silent audio rows (the teacher). Sampling: a step-distilled
-    version of the released base by default (`samplers.py`: Pika H3 Flex, 6 calls; or FastH3 Omni 8-step), on which the
-    LoRA runs unchanged; `sampler="base"` is the released 49-call grid.
+    version of the released base by default (`samplers.py`: Pika H3 Flex, 6 calls), on which the LoRA runs unchanged;
+    `sampler="base"` is the released 49-call grid.
     """
 
     model_cpu_offload_seq = "vae->text_encoder->transformer"
@@ -252,11 +252,9 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         loading: the decoder blocks in bf16, the encoder and the norms in float32; decoding about 7x faster than
         float32 on a B200) and the scheduler.
 
-        `sampler` (`samplers.py`): "pika" (Pika H3 Flex, 6 calls), "fasth3" (FastH3 Omni 8-step, 8 calls), "flash"
-        (HyperFlow H3 Flash, its own compressed transformer, 6 calls) or "base" (the released grid, 49 calls). The
-        few-step ones read `sampler_weights`: Pika's `ref2va/adapter.safetensors`, the FastH3 repo folder or Flash's
-        `ref2va_int8_convrot/` folder (default: `samplers.<sampler>.weights` of the config, next to `path`; README:
-        Downloads). With "flash" the released Ref2VA transformer is not loaded.
+        `sampler` (`samplers.py`): "pika" (Pika H3 Flex, 6 calls) or "base" (the released grid, 49 calls). "pika"
+        reads `sampler_weights`: Pika's `ref2va/adapter.safetensors` (default: `samplers.pika.weights` of the config,
+        next to `path`; README: Downloads).
 
         `text_encoder`: a text encoder that is already loaded, used as it is (MiniMax-H3 and MiniMax-H3-Image ship the same
         one); then `text_encoder_fp8` is not applied again. `text_encoder_path`: an FP8 text encoder that is already
@@ -278,11 +276,7 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         if not shared:
             text_encoder = AutoModelForImageTextToText.from_pretrained(path, subfolder="text_encoder", dtype=torch_dtype)
         transformer = None
-        if load_transformer and sampler == "fasth3":
-            transformer = load_fasth3_transformer(MiniMaxH3CodecOPSDTransformer3DModel, sampler_weights, torch_dtype)
-        elif load_transformer and sampler == "flash":
-            transformer = H3FlashCodecOPSDTransformer3DModel.from_flash(sampler_weights, torch_dtype)
-        elif load_transformer:
+        if load_transformer:
             transformer = MiniMaxH3CodecOPSDTransformer3DModel.from_pretrained(
                 path, subfolder="transformer_ref", torch_dtype=torch_dtype
             )
@@ -296,26 +290,7 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         if text_encoder_fp8 and not shared:  # "fp8": FP8 weights and FP8 products; "bf16": FP8 weights, bf16 products
             text_encoder_to_fp8(pipe.text_encoder, text_encoder_fp8)
         pipe.sampler = sampler
-        pipe.minimax_h3_path = path  # the audio VAE and audio scheduler are read from it on the first audio request
         return pipe
-
-    _audio = None  # (audio VAE, audio scheduler config) once loaded (`audio_parts`)
-
-    def audio_parts(self):
-        """The audio VAE (float32, as released; 0.6 GB) and the audio scheduler's config (shift 3) of the MiniMax-H3
-        folder, loaded on the first request with `audio=True` and kept in CPU memory between requests. They are not
-        pipeline components, so the model offloads and `pipe.to()` never move them; a request moves the audio VAE to
-        the GPU for its decode only."""
-        if self._audio is None:
-            from diffusers import AutoencoderKLMiniMaxH3Audio
-            path = getattr(self, "minimax_h3_path", None)
-            if path is None or not os.path.isdir(os.path.join(path, "audio_vae")):
-                raise FileNotFoundError(f"audio=True needs the audio_vae/ and audio_scheduler/ folders of MiniMax-H3 "
-                                        f"next to its vae/ (in {path})")
-            vae = AutoencoderKLMiniMaxH3Audio.from_pretrained(path, subfolder="audio_vae").eval()
-            vae.set_attention_backend("native")  # the float32 audio VAE runs on SDPA, as HyperFlow H3 Flash sets it
-            self._audio = (vae, dict(MiniMaxH3Scheduler.load_config(path, subfolder="audio_scheduler")))
-        return self._audio
 
     def load_condition_lora(self, path_or_repo_id, weight_name=None):
         """Load a CodecOPSD student LoRA (local .safetensors or `weight_name` in a Hub repo): tensors
@@ -342,11 +317,10 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
 
     def enable_pinned_offload(self, device="cuda", stream_text_encoder=True, stream_blocks=0, pin_text_encoder=True):
         """One model on the GPU at a time, the others in page-locked CPU memory (`codecopsd.offload`): moving a model takes
-        about 0.4 s (HyperFlow H3 Flash, 16 GB) on PCIe 5, about 10 times less than `enable_model_cpu_offload`. With
+        about 0.4 s per 16 GB on PCIe 5, about 10 times less than `enable_model_cpu_offload`. With
         `stream_text_encoder` the text encoder's decoder layers (26 GB in FP8) are streamed in one by one while it runs
         instead of moving with it, so the largest model on the GPU is the transformer. `stream_blocks` (a number, or
-        "all") streams the transformer's last blocks the same way at every step: 24, 16 and 12 GB GPUs (the GPU memory
-        plans of inference/extreme.py). The VAE moves in two parts: only its encoder (with `quant_conv`) while the
+        "all") streams the transformer's last blocks the same way at every step. The VAE moves in two parts: only its encoder (with `quant_conv`) while the
         references are encoded, only its decoder (with `post_quant_conv`, 4.5 GB) for the decode. Exact. The seconds of
         every whole-model move are in `self.moves`. With `pin_text_encoder=False` a text encoder read as file views (an
         FP8 VLM folder, `from_minimax_h3(text_encoder_path=...)`) stays in the page cache, read at each request: about
@@ -453,15 +427,15 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         return out
 
     @torch.no_grad()
-    def encode(self, prompt, references, num_frames, gaze=True, video_drop=None, vlm_drop=False, teacher_text=False,
-               gaze_overrides=None, height=None, width=None):
+    def encode(self, prompt, references, num_frames, prune=True, video_drop=None, vlm_drop=False, teacher_text=False,
+               prune_overrides=None, height=None, width=None):
         """Everything the transformer reads about one request.
 
         Args:
-            gaze: compute the codec gazer masks of the references.
-            video_drop: with `gaze`, the drop of the video references (`codecopsd.codec_gazer.keep_mask`: None = the
-                threshold decision, "elastic", or a share for priority drop); pictures keep the threshold decision.
-            vlm_drop: with `gaze`, the prompt embedding is the student's: the text encoder reads only the reference vision
+            prune: compute codec pruning masks of the references.
+            video_drop: with `prune`, the drop of the video references (`codecopsd.codec_pruning.keep_mask`: None = the
+                threshold decision, or a share for priority drop); pictures keep the threshold decision.
+            vlm_drop: with `prune`, the prompt embedding is the student's: the text encoder reads only the reference vision
                 tokens of the masks' `vlm_keep` (`vlm_drop.py`).
             teacher_text: also return the released prompt embedding (every vision token), for training.
             height, width: the output size, which picks the canvas of the reference videos (`video_tier`); None = the
@@ -469,14 +443,14 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
 
         Returns:
             dict: "references" (normalized), "latents" ([1, 24, T', h, w] per reference), "masks" (the transformer's
-            keep-masks, bool [T', h, w] per reference; empty without `gaze`), "vlm_masks" (the student text encoder's masks
+            keep-masks, bool [T', h, w] per reference; empty without `prune`), "vlm_masks" (the student text encoder's masks
             with `vlm_drop`, else None per reference), "text" ([1, L', 5120] text encoder embedding:
             the student's with `vlm_drop`), "text_tags" (H3 modality tag of every row of the full presentation [L]),
             "text_keep" (bool [L]: the rows of the full presentation in "text"; None = all), and with `teacher_text`
             "teacher_text" ([1, L, 5120]).
 
-        Each reference moves to the GPU once. Its gaze starts from the CPU frames just before that copy (the same uint8
-        bytes, so the same masks; x264 + the reader on the CPU, one thread per reference), so it runs while the
+        Each reference moves to the GPU once. Its pruning starts from the CPU frames just before that copy (the same
+        uint8 bytes, so the same masks; x264 + the reader on the CPU, one thread per reference), so it runs while the
         references are copied and the GPU encodes them with the VAE; the masks are collected after.
         When the VAE and the text encoder both stay on the GPU (no offload; the text encoder may sit on another GPU), the text encoder runs at
         the same time as the VAE, in its own thread on its own CUDA stream (with `vlm_drop` it waits for the masks, which
@@ -489,24 +463,25 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
             references = self.normalize_references(references, num_frames, height, width)
             host = [torch.from_numpy(np.asarray(r.image)[None] if r.kind == "image" else np.ascontiguousarray(r.frames))
                     for r in references]
-            vlm_drop = vlm_drop if gaze else False  # True / "dit" (the text encoder reads the transformer's tokens)
+            vlm_drop = vlm_drop if prune else False  # True / "dit" (the text encoder reads the transformer's tokens)
             pool = ThreadPoolExecutor(len(host) + 2)
-            # the gazes start from the CPU frames (the same uint8 bytes the GPU gets) while they are copied to the GPU
+            # the pruning jobs start from the CPU frames (the same uint8 bytes the GPU gets) while they are
+            # copied to the GPU
             tg = time.perf_counter()
-            gazes = [
-                submit_gaze(pool, h.permute(0, 3, 1, 2)[0] if r.kind == "image" else h.permute(0, 3, 1, 2),
-                            CONFIG["references"]["gaze_kinds"][r.kind], MINIMAX_H3,
-                            video_drop if r.kind == "video" else None, vlm=vlm_drop, overrides=gaze_overrides)
+            prune_jobs = [
+                submit_prune(pool, h.permute(0, 3, 1, 2)[0] if r.kind == "image" else h.permute(0, 3, 1, 2),
+                            CONFIG["references"]["prune_kinds"][r.kind], MINIMAX_H3,
+                            video_drop if r.kind == "video" else None, vlm=vlm_drop, overrides=prune_overrides)
                 for r, h in zip(references, host, strict=True)
-            ] if gaze else []
-            gaze_end = [0.0]
-            for g in gazes:  # when the last gaze ends, from its start
-                g.add_done_callback(lambda _: gaze_end.__setitem__(0, max(gaze_end[0], time.perf_counter() - tg)))
+            ] if prune else []
+            prune_end = [0.0]
+            for g in prune_jobs:  # when the last pruning job ends, from its start
+                g.add_done_callback(lambda _: prune_end.__setitem__(0, max(prune_end[0], time.perf_counter() - tg)))
             pixels = [h.to(device) for h in host]
         t1 = time.perf_counter()  # the references are prepared and on the GPU: the stages below are timed from here
         parallel = _resident(self.vae) and _resident(self.text_encoder)
         with pool:
-            vlm_keeps = (lambda: [g.result().vlm_keep for g in gazes]) if vlm_drop else None
+            vlm_keeps = (lambda: [g.result().vlm_keep for g in prune_jobs]) if vlm_drop else None
             # one text encoder call at a time (the VLM drop hooks the model while it runs)
             prompts = lambda dev: (self.encode_prompt(prompt, references, dev, vlm_keeps),
                                    self.encode_prompt(prompt, references, dev)[0] if teacher_text else None)
@@ -518,7 +493,7 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
                 torch.cuda.current_stream(device).synchronize()  # the VAE's stream only (the text encoder has its own)
             vae_end = time.perf_counter() - t1
             with self._stage("codec pruning: waiting for it after the VAE"):
-                masks, vlm_masks = [g.result().keep for g in gazes], [g.result().vlm_keep for g in gazes]
+                masks, vlm_masks = [g.result().keep for g in prune_jobs], [g.result().vlm_keep for g in prune_jobs]
             masks_end = time.perf_counter() - t1
             if parallel:
                 ((text, text_tags, text_keep), teacher), text_s = encoded.result()
@@ -532,17 +507,17 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         t = time.perf_counter()
         if getattr(self, "_text_encoder_offload", None) is not None:  # block streaming: the text encoder back to the CPU
             self._text_encoder_offload.offload()
-        self.timings = dict(encode=time.perf_counter() - t0, prepare=t1 - t0, vae=vae_end, gaze=gaze_end[0],
-                            gaze_wait=max(0.0, masks_end - vae_end), text=text_s, text_parallel=parallel,
+        self.timings = dict(encode=time.perf_counter() - t0, prepare=t1 - t0, vae=vae_end, prune=prune_end[0],
+                            prune_wait=max(0.0, masks_end - vae_end), text=text_s, text_parallel=parallel,
                             offload=time.perf_counter() - t)
         clock = getattr(self, "clock", None)
         if clock is not None:
             if parallel:
                 clock.add("references: VAE encode and text encoder (at the same time)", max(vae_end, text_s))
-            if gazes:
+            if prune_jobs:
                 vae_row = clock.add(vae_stage if not parallel else
                                     "references: VAE encode and text encoder (at the same time)", 0.0)
-                vae_row["note"] = f"codec pruning ran {gaze_end[0]:.1f} s on the CPU meanwhile"
+                vae_row["note"] = f"codec pruning ran {prune_end[0]:.1f} s on the CPU meanwhile"
         out = dict(references=references, latents=latents, masks=masks, vlm_masks=vlm_masks, text=text,
                    text_tags=text_tags, text_keep=text_keep)
         if teacher_text:
@@ -650,39 +625,24 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         )
 
     @staticmethod
-    def velocity(transformer, rows, reference_rows, text, layout, t, lora=True, endpoint=None, audio_rows=None,
-                 audio_t=None, audio_endpoint=None):
+    def velocity(transformer, rows, reference_rows, text, layout, t, lora=True):
         """Data-ward velocity of the video rows at timestep `t` (t = 1 - sigma): the video and text rows at t, the
         references at 0.999, the silent audio rows clean (t = 1). `lora=False` runs the released weights (the teacher).
-        `endpoint` (HyperFlow H3 Flash): the endpoint r of the step for the video and text rows; the references and
-        the audio rows go nowhere (r = t). `transformer` may be wrapped (e.g. for data-parallel training).
-
-        `audio_rows` (a generated soundtrack, `audio=True` of `__call__`): the audio rows [num_audio, 32] at their own
-        timestep `audio_t` (and endpoint `audio_endpoint` with Flash) instead of silent and clean; the call then
-        returns (video velocity, audio velocity)."""
+        `transformer` may be wrapped (e.g. for data-parallel training)."""
         n, start, num_text, num_audio = len(rows), layout["start"], layout["num_text"], layout["num_audio"]
-        sound = audio_rows is not None
         row_t = torch.full((len(layout["token_tags"]),), float(t), device=rows.device)
-        row_t[num_text : num_text + num_audio] = float(audio_t) if sound else 1.0
+        row_t[num_text : num_text + num_audio] = 1.0
         row_t[start:] = REFERENCE_T
         kwargs = {k: v for k, v in layout.items() if k not in ("start", "num_text", "num_audio")}
-        if endpoint is None:
-            timestep, timestep_indices = torch.unique(row_t, sorted=True, return_inverse=True)
-        else:  # distinct (t, r) pairs, as Flash's build_row_time_pairs
-            row_r = torch.full_like(row_t, float(endpoint))
-            row_r[num_text : num_text + num_audio] = float(audio_endpoint) if sound else 1.0
-            row_r[start:] = REFERENCE_T
-            pairs, timestep_indices = torch.unique(torch.stack([row_t, row_r], 1), dim=0, sorted=True,
-                                                   return_inverse=True)
-            timestep, kwargs["endpoint_timestep"] = pairs[:, 0].contiguous(), pairs[:, 1].contiguous()
+        timestep, timestep_indices = torch.unique(row_t, sorted=True, return_inverse=True)
         channels = getattr(transformer, "module", transformer).config.audio_in_channels
-        audio = audio_rows[None] if sound else torch.zeros(1, num_audio, channels, device=rows.device)
+        audio = torch.zeros(1, num_audio, channels, device=rows.device)
         out = transformer(
             hidden_states=torch.cat([rows, reference_rows])[None], audio_hidden_states=audio,
             encoder_hidden_states=text, timestep=timestep, timestep_indices=timestep_indices,
             reference_start=start if lora else None, return_dict=False, **kwargs,
         )
-        return (out[0][0, :n], out[1][0]) if sound else out[0][0, :n]
+        return out[0][0, :n]
 
     @torch.no_grad()
     def __call__(
@@ -693,16 +653,15 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         width: int | None = None,
         num_frames: int = CONFIG["default_num_frames"],
         num_inference_steps: int | None = None,
-        gaze: bool | None = None,
+        prune: bool | None = None,
         video_drop: float | str | None = CONFIG["references"]["video_drop"],
         vlm_drop: bool | float | str | None = None,
-        gaze_overrides: dict | None = None,
+        prune_overrides: dict | None = None,
         generator: torch.Generator | None = None,
         output_type: str = "np",
         return_dict: bool = True,
-        audio: bool = False,
     ):
-        r"""Generate one video (with `audio`, a stereo 32 kHz soundtrack too).
+        r"""Generate one video (its audio rows silent, as the CodecOPSD LoRA was trained).
 
         Args:
             prompt: the text prompt; refer to the references as `<Picture i>` / `<Video k>` (numbered per modality).
@@ -710,32 +669,25 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
             height, width: output size, multiples of 32 (default 480 x 832 = 480p, the demo's default; 768 x 1344 = 768p).
             num_frames: frames at 24 fps, rounded up to 17n + 5.
             num_inference_steps: sampler "base": sigma grid points (default the released 50, i.e. 49 transformer
-                calls); sampler "flash": 4, 6 (default) or 8 calls on HyperFlow's grids. The other few-step samplers
-                fixed at loading (`from_minimax_h3(sampler=...)`) run their own 6 (Pika H3 Flex) or 8 (FastH3) calls.
-                No guidance.
-            gaze: give only the reference tokens the codec gazer keeps (default: what the loaded LoRA was trained with,
-                off without a LoRA). The gaze runs on the CPU while the GPU encodes the references.
-            video_drop: with `gaze`, how the video references are cut (`codecopsd.codec_gazer.keep_mask`): a share in
+                calls). The few-step sampler fixed at loading (`from_minimax_h3(sampler=...)`) runs its own 6 calls
+                (Pika H3 Flex). No guidance.
+            prune: give only the reference tokens codec pruning keeps (default: what the loaded LoRA was trained with,
+                off without a LoRA). Codec pruning runs on the CPU while the GPU encodes the references.
+            video_drop: with `prune`, how the video references are cut (`codecopsd.codec_pruning.keep_mask`): a share in
                 (0, 1) = at least that share of every video's tokens dropped (default 0.70, at any resolution and
-                length): priority drop, or the threshold decision when it drops more (`priority_drop.select: max`), "elastic" = elastic drop, None = the threshold decision alone. Pictures always keep the
-                threshold decision.
-            vlm_drop: with `gaze`, the student's text encoder reads only the gazed vision tokens of the references
+                length): priority drop, or the threshold decision when it drops more (`priority_drop.select: max`),
+                None = the threshold decision alone. Pictures always keep the threshold decision.
+            vlm_drop: with `prune`, the student's text encoder reads only the kept vision tokens of the references
                 (default: what the loaded LoRA was trained with); "dit" = exactly the transformer's tokens (extreme); a
-                number = the picture threshold scale of the text encoder mask (default 0.25, `codec_gazer.yaml`).
-            gaze_overrides: {"video" / "image": {"motion_px": ..., "residual": ...}} replaces the codec pruning
-                thresholds of that form (`codec_gazer.yaml` kinds) for this call; None = the config's.
+                number = the picture threshold scale of the text encoder mask (default 0.25, `codec_pruning.yaml`).
+            prune_overrides: {"video" / "image": {"motion_px": ..., "residual": ...}} replaces the codec pruning
+                thresholds of that form (`codec_pruning.yaml` kinds) for this call; None = the config's.
             generator: noise of the references (one draw each, in order), then of the video, then (Pika H3 Flex) the
                 fresh noise of every call.
             output_type: "np", "pil", "pt" or "latent".
-            audio: also generate the soundtrack, as the released model and HyperFlow H3 Flash do: the audio rows start
-                from noise (drawn after the video noise, so the video noise of a seed stays the same) and step down
-                the audio scheduler's schedule (shift 3) next to the video, in the same transformer calls (the rows
-                are in every call anyway; off, they are silent and clean). The output then also holds `audio` (float32
-                [2, samples], or the audio rows for "latent") and `sampling_rate`. Samplers "flash" and "base". The
-                CodecOPSD LoRA was trained with silent audio rows (off, the default, is what it was trained for).
         """
         lora = getattr(self, "condition_lora_metadata", {})
-        gaze = lora.get("gazer", "none") != "none" if gaze is None else gaze
+        prune = lora.get("gazer", "none") != "none" if prune is None else prune
         vlm_drop = lora.get("vlm_drop", "false") == "true" if vlm_drop is None else vlm_drop
         if height is None or width is None:
             height, width = CONFIG["default_size"]
@@ -746,8 +698,8 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         # Where the seconds go (`codecopsd.stats`): `self.clock` after the call, one row per stage.
         self.clock = Clock(getattr(self, "moves", None))
 
-        # 1. References (VAE latents, codec gazer masks) and the prompt (text encoder).
-        enc = self.encode(prompt, references, num_frames, gaze, video_drop, vlm_drop, gaze_overrides=gaze_overrides,
+        # 1. References (VAE latents, codec pruning masks) and the prompt (text encoder).
+        enc = self.encode(prompt, references, num_frames, prune, video_drop, vlm_drop, prune_overrides=prune_overrides,
                           height=height, width=width)
         references, latents, text = enc["references"], enc["latents"], enc["text"]
 
@@ -755,57 +707,29 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         with self._stage("noise and packed layout"):
             shape = (1, 24, video_latent_num_frames(num_frames, 17, 5), height // 16, width // 16)
             rows, reference_rows = self.pack(latents, shape, generator)
-            keep = torch.cat([m.flatten() for m in enc["masks"]]).to(device) if gaze else None
+            keep = torch.cat([m.flatten() for m in enc["masks"]]).to(device) if prune else None
             if keep is not None:
                 reference_rows = reference_rows[keep]
             layout = self.layout(enc["text_tags"], [r.kind for r in references], latents, shape, num_frames, keep,
                                  enc["text_keep"])
             sampler = getattr(self, "sampler", "base")
-            audio_rows = sound = None
-            if audio:  # the soundtrack's noise, after the video's; its schedule (`samplers.audio_schedule`)
-                audio_vae, audio_config = self.audio_parts()
-                audio_rows = randn_tensor((layout["num_audio"], audio_vae.config.latent_channels), generator=generator,
-                                          device=device, dtype=torch.float32)
-                steps = num_inference_steps or (CONFIG["num_inference_steps"] if sampler == "base" else None)
-                sound = audio_schedule(sampler, audio_config, device, steps)
         denoise = f"denoise ({len(layout['token_tags']):,} tokens per step)"
 
-        def step_audio(i, out):  # the video velocity of a call; the audio rows take their own step
-            nonlocal audio_rows
-            if audio_rows is None:
-                return out
-            velocity, audio_velocity = out
-            audio_rows = sound.scheduler.step(audio_velocity.float(), sound.scheduler.timesteps[i], audio_rows,
-                                              return_dict=False)[0]
-            return velocity
-
-        def audio_kwargs(i):
-            if audio_rows is None:
-                return {}
-            return dict(audio_rows=audio_rows, audio_t=sound.scheduler.timesteps[i],
-                        audio_endpoint=sound.endpoints[i] if sound.endpoints is not None else None)
-
-        # 3. Denoise, no guidance: the released sigma grid, or a few-step sampler (`samplers.py`).
+        # 3. Denoise, no guidance: the released sigma grid, or the few-step sampler (`samplers.py`).
         if sampler == "base":
             self.scheduler.set_timesteps(num_inference_steps or CONFIG["num_inference_steps"], device=device)
-            for i, t in enumerate(self.progress_bar(self.scheduler.timesteps)):
+            for t in self.progress_bar(self.scheduler.timesteps):
                 with self._stage(denoise):
-                    velocity = step_audio(i, self.velocity(self.transformer, rows, reference_rows, text, layout, t,
-                                                           **audio_kwargs(i)))
+                    velocity = self.velocity(self.transformer, rows, reference_rows, text, layout, t)
                     rows = self.scheduler.step(velocity.float(), t, rows, return_dict=False)[0]
         else:
-            if num_inference_steps is not None and sampler != "flash":
-                raise ValueError(f"the {sampler} sampler runs its own calls; num_inference_steps is for the samplers "
-                                 "'base' and 'flash' (4, 6 or 8)")
-            plan = few_step(sampler, self.scheduler.config, self.transformer, device, num_inference_steps)
-            rows = rows * plan.noise_scale
-            for i, t in enumerate(self.progress_bar(plan.scheduler.timesteps)):
+            if num_inference_steps is not None:
+                raise ValueError(f"the {sampler} sampler runs its own calls; num_inference_steps is for the sampler "
+                                 "'base'")
+            plan = few_step(sampler, self.scheduler.config, device)
+            for t in self.progress_bar(plan.scheduler.timesteps):
                 with self._stage(denoise):
-                    if plan.setup is not None:
-                        plan.setup(i)
-                    endpoint = plan.endpoints[i] if plan.endpoints is not None else None
-                    velocity = step_audio(i, self.velocity(self.transformer, rows, reference_rows, text, layout, t,
-                                                           endpoint=endpoint, **audio_kwargs(i)))
+                    velocity = self.velocity(self.transformer, rows, reference_rows, text, layout, t)
                     rows = plan.scheduler.step(velocity.float(), t, rows, generator=generator, return_dict=False)[0]
 
         _, c, f, h, w = shape
@@ -821,54 +745,7 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
                     PIXEL_MEAN, device=device
                 ).view(1, -1, 1, 1, 1)
                 video = self.video_processor.postprocess_video(video.clamp(0, 1), output_type=output_type)
-        soundtrack = sampling_rate = None
-        if audio_rows is not None:
-            sampling_rate = self._audio[0].config.sampling_rate
-            if output_type == "latent":
-                soundtrack = audio_rows
-            else:
-                with self._stage("audio VAE decode"):
-                    soundtrack = self.decode_audio(audio_rows, device)
         self.maybe_free_model_hooks()
         if not return_dict:
-            return (video,) if soundtrack is None else (video, soundtrack)
-        return MiniMaxH3CodecOPSDPipelineOutput(frames=video, audio=soundtrack, sampling_rate=sampling_rate)
-
-    @torch.no_grad()
-    def decode_audio(self, audio_rows, device):
-        """The generated audio rows (channel-major [2 x N, 32], normalized) -> float32 stereo waveform [2, samples] on
-        the CPU, as diffusers' MiniMax-H3 audio decode step: the mono audio VAE decodes the two channels as two batch
-        items. The audio VAE is on the GPU for the decode only, unless the video VAE stays there (no offload)."""
-        audio_vae = self.audio_parts()[0]
-        audio_vae.to(device)
-        try:
-            latents = audio_rows.reshape(2, -1, audio_rows.shape[-1]).permute(0, 2, 1)
-            mean = torch.tensor(audio_vae.config.latents_mean, device=device).view(1, -1, 1)
-            std = torch.tensor(audio_vae.config.latents_std, device=device).view(1, -1, 1)
-            wave = audio_vae.decode(latents * std + mean, return_dict=False)[0].float()  # [2, 1, samples]
-            return wave[:, 0].cpu().numpy()
-        finally:
-            if not _resident(self.vae):
-                audio_vae.to("cpu")
-
-
-def add_audio_track(path, audio, sampling_rate, bitrate="192k"):
-    """Put a soundtrack (float [channels, samples] in [-1, 1]) into the video file `path` (its video stream copied as
-    it is, the audio as AAC, cut to the video's length)."""
-    import subprocess
-    import tempfile
-    import wave
-
-    import imageio_ffmpeg
-    pcm = (np.clip(np.asarray(audio, dtype=np.float32), -1.0, 1.0) * 32767).round().astype("<i2")
-    with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(path))) as tmp:  # same file system
-        wav, out = os.path.join(tmp, "audio.wav"), os.path.join(tmp, "video.mp4")
-        with wave.open(wav, "wb") as w:
-            w.setnchannels(pcm.shape[0])
-            w.setsampwidth(2)
-            w.setframerate(int(sampling_rate))
-            w.writeframes(pcm.T.tobytes())
-        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-v", "error", "-i", str(path), "-i", wav, "-map", "0:v:0",
-                        "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", bitrate, "-shortest", "-movflags",
-                        "+faststart", out], check=True)
-        os.replace(out, path)
+            return (video,)
+        return MiniMaxH3CodecOPSDPipelineOutput(frames=video)

@@ -12,7 +12,7 @@ Inference: the command line and the Gradio demos, run from the repository root.
     generate.py     the command line of every model
     ../app.py       the demo pages (at the repository root)
     load.py         the models, building a pipeline, offload (shared)
-    extreme.py      the 12 to 32 GB path only (HyperFlow H3 Flash): GPU memory plans, its setup
+    extreme/        the extreme path only (12 to 48 GB GPUs): its transformers, pipeline, plans, page hooks
     hardware.py     the machine: GPU, CPU memory, kernels, warnings (python -m inference.hardware)
     vlm_fp8.py      save the FP8 VLM once from the bf16 release (python -m inference.vlm_fp8; a fallback)
     examples.py     the bundled examples: their folders, example.json and flags (shared)

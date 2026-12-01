@@ -10,6 +10,7 @@ setting (`outputs_of`), as Gradio updates (`ui_outputs`), and the outputs after 
 """
 
 import html
+import re
 
 import gradio as gr
 import torch
@@ -22,8 +23,10 @@ from .views import drop_note, refs_html
 
 
 def short_gpu(name):
-    """A GPU's name as the page shows it: "RTX PRO 6000 Blackwell" for "NVIDIA RTX PRO 6000 Blackwell Server Edition"."""
-    for cut in ("NVIDIA ", " Server Edition", " Workstation Edition", " Max-Q Workstation Edition"):
+    """A GPU's name as the page shows it: "RTX PRO 6000 Blackwell" for "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    also as the ZeroGPU MIG instance of the whole card ("... MIG 4g.96gb", every slice: fountain_serenade Ours denoise
+    29.2 s there vs 28.7 s stored from our card), so a live run and a stored one are compared."""
+    for cut in ("NVIDIA ", " Server Edition", " Workstation Edition", " Max-Q Workstation Edition", " MIG 4g.96gb"):
         name = name.replace(cut, "")
     return name.strip()
 
@@ -33,15 +36,19 @@ def outputs_of(runs, order, refs=None, extra=(), stored=(), model=None, setting=
     inputs, and results computed in advance: `stored`); `order`: the models this request runs, the ones still to run
     marked running / next; `elsewhere`: models another request of this page is running on the same inputs. The labels
     name the models; under the results: the tokens the Student drops and the speed-up of the denoising (the
-    transformer's steps, the part CodecOPSD speeds up), Teacher values in orange, Student values in blue; then the
+    transformer's steps, the part CodecOPSD speeds up), Original values in black, Ours values in blue; then the
     reference views, the stage table (folded) and the setting. `refs`: the reference views of the Student (default:
     those of the Student in `runs`)."""
     pending = [w for w in order if w not in runs]
     oom = {w for w, r in runs.items() if r.get("oom")}
+    # the extreme page: a refusal's reason or the stage that ran out of memory (inference/extreme/demo.py `failure`)
+    why = {w: runs[w] for w in oom if runs[w].get("reason")} if state.EXTREME is not None else {}
     runs = {w: r for w, r in runs.items() if w not in oom}
     labels = {}
     for w in ("student", "released"):
-        if w in oom:
+        if w in oom and w in why and why[w].get("too_large"):
+            labels[w] = f"{NAME[w]} · too large for the {budget_gib():g} GB budget"
+        elif w in oom:
             labels[w] = f"{NAME[w]} · out of GPU memory within the {budget_gib():g} GB budget"
         elif w in runs:
             size = runs[w].get("size")  # a picture's output size (`requests`, `cache.stored_run`): it changes per request
@@ -61,7 +68,7 @@ def outputs_of(runs, order, refs=None, extra=(), stored=(), model=None, setting=
     if refs is None:
         refs = (s or {}).get("refs") or []
     counted = [r for r in refs if r.get("total")]
-    color = lambda w, text: f'<span class="v-{w}">{text}</span>'  # Teacher values orange, Student values blue
+    color = lambda w, text: f'<span class="v-{w}">{text}</span>'  # Original values black, Ours values blue
     parts = []  # ONE core line: condition tokens, then the denoising time (the part CodecOPSD speeds up)
     if s and counted:
         total, kept = sum(r["total"] for r in counted), sum(r["kept"] for r in counted)
@@ -77,11 +84,16 @@ def outputs_of(runs, order, refs=None, extra=(), stored=(), model=None, setting=
         od, td = round(s["denoise"], 1), round(s["teacher_denoise"], 1)
         parts.append(f"Denoising {color('released', f'{td:.1f} s')} → {color('student', f'{od:.1f} s')} · "
                      f'<span class="speedup">{td / od:.1f}x faster</span> ({gpu("student")})')
+    elif t and not s and ("student" in pending or "student" in elsewhere) and expected_student(t, setting):
+        td = round(t["denoise"], 1)  # Ours still running: its expected time next to the Original's measured one
+        parts.append(f"Denoising {color('released', f'{td:.1f} s')} → "
+                     f"{color('student', f'≈{expected_student(t, setting):.0f} s')} expected ({gpu('released')})")
     else:
         parts += [f"Denoising ({SHORT[w]}) {color(w, format(runs[w]['denoise'], '.1f') + ' s')} ({gpu(w)})"
                   for w in ("student", "released") if w in runs]
     if oom:
-        parts += [f"{SHORT[w]}: out of GPU memory within the {budget_gib():g} GB budget" for w in sorted(oom)]
+        parts += [f"{SHORT[w]}: " + (html.escape(why[w]["reason"], quote=False) if w in why else
+                                      f"out of GPU memory within the {budget_gib():g} GB budget") for w in sorted(oom)]
     lines = [f'<span class="core">{part}</span>' for part in parts]  # one short line each
     shown_stored = [w for w in ("student", "released") if w in stored and w in runs]
     if shown_stored:  # results computed in advance for a bundled example
@@ -105,6 +117,25 @@ def outputs_of(runs, order, refs=None, extra=(), stored=(), model=None, setting=
     return dict(student=fast_result((s or {}).get("result")), released=fast_result((t or {}).get("result")), refs=refs,
                 setting=note, stats=stats_html(runs, stored),
                 info="  \n".join([*lines, *extra]), labels=labels, done="  \n".join(done))
+
+
+def expected_student(t, setting):
+    """Ours' expected denoising seconds from the Original's measured run of the same request: the Original's tokens per
+    step (its clock row "denoise (N tokens per step)") minus the output's (from the setting's "output H x W, F
+    frames"), of which Ours keeps about 40 % (codec pruning on the page's examples: 30-45 % of the reference and VLM
+    rows), and the time scaled with a * T + b * T^2 (the per-step fit of the Space's stack). None when unknown."""
+    rows = [r["stage"] for r in getattr(t.get("clock"), "rows", [])] or [k for k, _ in t.get("stats", [])]
+    m = next((re.search(r"denoise \(([0-9,]+) tokens per step\)", r) for r in rows if r.startswith("denoise (")), None)
+    base = setting[0] if isinstance(setting, tuple) else setting
+    o = re.search(r"output (\d+) x (\d+), (\d+) frames", base or "")
+    if not (m and o and t.get("denoise")):
+        return None
+    total = int(m.group(1).replace(",", ""))
+    h, w, f = map(int, o.groups())
+    out = (1 if f <= 1 else max(f - 5, 0) // 17 * 5 + 2) * (h // 32) * (w // 32)
+    ours = out + 0.4 * max(total - out, 0)
+    cost = lambda n: 1.0e-4 * n + 2.0e-9 * n * n
+    return t["denoise"] * cost(ours) / cost(total)
 
 
 def thousands(n):

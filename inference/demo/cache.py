@@ -25,14 +25,29 @@ from .media import display_copy, fast_result, light_view, original, preview, thu
 from .outputs import outputs_of
 from .settings import example_codec, parse_codec
 from .state import CACHE, EXAMPLES, NAME, PIPES, VIDEO_MODELS, budget_gib, new_page
-from .views import draw_references, gazed_pictures, stored_refs
+from .views import draw_references, pruned_pictures, stored_refs
 
 
 def page_examples(name):
     """[(folder, example.json)] of the examples the page of `name` shows: the page's own list (`PAGE["examples"]`, in
-    that order) of the folders it reuses, else every example of `name` in their "order"."""
+    that order) of the folders it reuses, else every example of `name` in their "order"; on the extreme page without
+    those it leaves off (inference/extreme/demo.py `left_off`)."""
     chosen = state.PAGE.get("examples") if state.PAGE and name == state.PAGE["model"] else None
-    return examples_of(name, chosen)
+    examples = examples_of(name, chosen)
+    if state.EXTREME is not None:
+        examples = [(folder, spec) for folder, spec in examples if not state.EXTREME.left_off(name, folder.name)]
+    return examples
+
+
+def folder_of(name, ex=None):
+    """The folder under CACHE that the page of `name` reads example `ex`'s stored results from (`ex` None: its own
+    folder): <name>, or on the extreme page the folder its rule picks (inference/extreme/demo.py `cache_name`)."""
+    return state.EXTREME.cache_name(name, ex) if state.EXTREME is not None else name
+
+
+def own_folder(name):
+    """The folder under CACHE where the page of `name` stores its own example results."""
+    return state.EXTREME.own_cache(name) if state.EXTREME is not None else name
 
 
 # Every result of a request with the inputs of a bundled example is stored under assets/examples/cache/<model>/<example>/
@@ -91,11 +106,12 @@ def request_key(values):
     return (str(prompt).strip(), names, *(norm(v) for v in settings))
 
 
-def read_meta(name, ex):
-    """meta.json of an example's stored results ({} when none). Entries stored before the times were kept as numbers
-    are read back from their label / info text (their total in whole seconds); Ours stored before the reference views
-    had their numbers keeps its "cells" (`stored_refs`)."""
-    path = CACHE / name / ex / "meta.json"
+def read_meta(name, ex, own=False):
+    """meta.json of an example's stored results ({} when none): those the page shows (`folder_of`; on the extreme page
+    with the times it shows, inference/extreme/demo.py `shown_meta`), or with `own` those in the page's own folder.
+    Entries stored before the times were kept as numbers are read back from their label / info text (their total in
+    whole seconds); Ours stored before the reference views had their numbers keeps its "cells" (`stored_refs`)."""
+    path = CACHE / (own_folder(name) if own else folder_of(name, ex)) / ex / "meta.json"
     try:
         meta = json.loads(path.read_text())
     except (OSError, ValueError):
@@ -110,6 +126,8 @@ def read_meta(name, ex):
             run.update(denoise=num(r"denoise ([0-9.]+) s", label), total=num(r"([0-9.]+) s in total", info),
                        total_digits=0, drop=(num(r"drop ([0-9]+)%", label) or 0) / 100 if "drop" in label else None,
                        display=run["file"])
+    if state.EXTREME is not None and not own:
+        meta = state.EXTREME.shown_meta(name, ex, meta)
     return meta
 
 
@@ -134,7 +152,7 @@ def finish(name, ex, runs, order, extra=(), setting=None, final=True, page=None,
     earlier = {w: r for w, r in page["fresh"].items() if w not in busy}
     elsewhere = {w for w, rid in page["running"].items() if rid != me and w not in busy and w not in earlier}
     meta = read_meta(name, ex) if ex is not None else {}
-    d = CACHE / name / str(ex)
+    d = CACHE / folder_of(name, ex) / str(ex)
     stored = {w: stored_run(meta, w, d) for w in ("student", "released")
               if w not in busy | set(earlier) | elsewhere and computed(meta, w)}
     return outputs_of({**stored, **earlier, **runs}, order, None, extra, stored=stored, model=name, setting=setting,
@@ -163,9 +181,9 @@ def stored_run(meta, who, d):
 
 
 def store(name, ex, who, run):
-    d = CACHE / name / ex
+    d = CACHE / own_folder(name) / ex  # always the page's own folder, never one it shows results from (`folder_of`)
     d.mkdir(parents=True, exist_ok=True)
-    meta = read_meta(name, ex) or {"version": 2}
+    meta = read_meta(name, ex, own=True) or {"version": 2}
     if run.get("oom"):  # out of GPU memory within the page's budget: stored as such, so the page says it at once
         meta[who] = dict(oom=True, denoise=None, total=run["total"], gpu=run.get("gpu"), budget_gb=budget_gib())
         (d / "meta.tmp").write_text(json.dumps(meta, indent=1))
@@ -250,9 +268,10 @@ def cached(name, ex):
     whos = [w for w in ("student", "released") if computed(meta, w)]
     if not whos:
         return None, None
-    d = CACHE / name / ex
+    d = CACHE / folder_of(name, ex) / ex
     runs = {w: stored_run(meta, w, d) for w in whos}
-    r = outputs_of(runs, whos, model=name, setting=example_setting(name, ex, d, meta), stored=whos)
+    model = state.EXTREME.label_key(name, ex, state) if state.EXTREME is not None else name  # the footer's model line
+    r = outputs_of(runs, whos, model=model, setting=example_setting(name, ex, d, meta), stored=whos)
     for who in ("student", "released"):
         if who not in whos:
             r["labels"][who] = f"{NAME[who]} · not computed yet"
@@ -262,10 +281,10 @@ def cached(name, ex):
 
 def upgrade_stored_refs(name):
     """Pictures of the image model's examples stored before the reference views had their numbers ("cells"): their
-    views drawn again from the codec gazer alone (CPU; its masks depend on the pictures only, so they are the ones Ours
+    views drawn again from codec pruning alone (CPU; its masks depend on the pictures only, so they are the ones Ours
     read), checked against the stored drop and written next to the stored results, which stay as they are."""
     from concurrent.futures import ThreadPoolExecutor
-    from codecopsd.codec_gazer import MINIMAX_H3, submit_gaze
+    from codecopsd.codec_pruning import MINIMAX_H3, submit_prune
     from codecopsd.pipelines.minimax_h3_image.pipeline_minimax_h3_image import CONFIG
     pipe = PIPES.get(name)
     if name != "minimax_h3_image" or pipe is None:
@@ -277,9 +296,9 @@ def upgrade_stored_refs(name):
             continue
         try:
             images = [Image.open(path) for path in values[1]]
-            pictures = gazed_pictures(pipe, images)
+            pictures = pruned_pictures(pipe, images)
             with ThreadPoolExecutor(len(pictures)) as pool:
-                futures = [submit_gaze(pool, torch.from_numpy(p).permute(2, 0, 1), CONFIG["references"]["gaze_kind"],
+                futures = [submit_prune(pool, torch.from_numpy(p).permute(2, 0, 1), CONFIG["references"]["prune_kind"],
                                        MINIMAX_H3) for p in pictures]
                 masks = [f.result().keep[0].numpy() for f in futures]
             sources = [f"{i.height} x {i.width}" for i in (ImageOps.exif_transpose(image) for image in images)]
@@ -320,20 +339,21 @@ def gallery_items(name, rows):
             # a precomputed (homepage) result: the Teacher's denoise seconds of the same run, no Teacher output stored
             s = meta["student"]
             label = f"{label} · {round(s['teacher_denoise'], 1) / round(s['denoise'], 1):.1f}x faster"
-        items.append((thumb_video(CACHE / name / ex) or thumb or values[1][0], label))
+        items.append((thumb_video(CACHE / folder_of(name, ex) / ex) or thumb or values[1][0], label))
     return items
 
 
 def warm_light(models):
     """Make the light copies of every bundled example in the background, so that the first clicks are light too."""
+    folders = lambda name: state.EXTREME.cache_names(name) if state.EXTREME is not None else [name]  # noqa: E731
     for name in models:  # first the moving thumbnails of the gallery (small), shown from the next page load on
-        for d in sorted((CACHE / name).glob("*")):
+        for d in sorted(d for folder in folders(name) for d in (CACHE / folder).glob("*")):
             if d.is_dir():
                 thumb_video(d, make=True)
     for name in models:
         for _, _, values in example_rows(name):
             pass  # example_rows makes the input previews
-        for d in sorted((CACHE / name).glob("*")):
+        for d in sorted(d for folder in folders(name) for d in (CACHE / folder).glob("*")):
             for f in sorted(d.glob("*.mp4")):
                 if f.name == "thumb.preview.mp4":
                     continue

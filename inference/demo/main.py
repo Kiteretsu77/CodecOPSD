@@ -20,7 +20,7 @@ from . import state
 from .cache import example_rows, request_key, upgrade_stored_refs, warm_light
 from .pipelines import load, preload
 from .requests import fill_cache
-from .state import CACHE, EXAMPLE_KEYS, EXAMPLES, OUT, PIPES, STEPS, VIDEO_MODELS
+from .state import CACHE, EXAMPLE_KEYS, EXAMPLES, OUT, PIPES, VIDEO_MODELS
 from .style import CSS, HEAD, THEME
 from .ui import build
 
@@ -55,7 +55,7 @@ class NoTransformStreams:
 
 
 def main(page):
-    """Run the demo page `page`: dict(model ("minimax_h3_ref2va", "h3_flash_ref2va" or "minimax_h3_image"), title (browser tab),
+    """Run the demo page `page`: dict(model ("minimax_h3_ref2va", "minimax_h3_ref2va_extreme" or "minimax_h3_image"), title (browser tab),
     heading (one line under the summary), sizes and frames (video pages), size (a fixed output size), examples (the
     example folders a page reuses, in order), doc)."""
     state.PAGE = page
@@ -66,24 +66,15 @@ def main(page):
     p.add_argument("--model", default=str(model_dir(folder)), help=f"the released {folder} folder")
     p.add_argument("--lora", default=str(lora_path(name)), help="the CodecOPSD LoRA")
     if name == "minimax_h3_ref2va":
-        p.add_argument("--sampler", choices=["pika", "fasth3", "base"], default=None,
-                       help="pika (default, 6 calls), fasth3 (8 calls) or base (the released 49 calls); README: "
-                            "Acceleration")
-    if name == "h3_flash_ref2va":  # the extreme path only (inference/extreme.py)
-        from .. import extreme
-        p.add_argument("--flash-weights", default=str(extreme.flash_weights()),
-                       help="the ref2va_int8_convrot/ folder of VideoRebirthAI/hyperflow-h3-flash")
-        p.add_argument("--gpu-memory", type=float, default=None,
-                       help="the GPU memory in GB to plan for: 12, 16, 24 or 32 (default: the first GPU's own). It picks "
-                            "what waits in CPU memory (README: Consumer GPUs); below the GPU's size the process is "
-                            "also capped to it, CUDA context included")
-        p.add_argument("--vae-encoder", choices=["taeh3", "released"], default="taeh3",
-                       help="what encodes the references: taeh3 (default; the VAE encode stage about 50x faster, "
-                            "inference/extreme.py) or the released VAE encoder")
-        p.add_argument("--steps", type=int, choices=[4, 6, 8], default=4,
-                       help="HyperFlow H3 Flash's sampling steps: 4 (default, the extreme page's), 6 or 8")
-    offloads = ["auto", "pinned", "model", "none"] + (["stream"] if name == "minimax_h3_ref2va" else [])
-    p.add_argument("--offload", choices=offloads, default="auto" if name == "h3_flash_ref2va" else "model",
+        p.add_argument("--sampler", choices=["pika", "base"], default=None,
+                       help="pika (default, 6 calls) or base (the released 49 calls); README: Acceleration")
+    extreme = None
+    if name == "minimax_h3_ref2va_extreme":  # the extreme page only: its hooks (inference/extreme/demo.py)
+        from ..extreme import demo as extreme
+        extreme.add_args(p)
+    offloads = (["auto", "pinned", "none"] if extreme else ["auto", "pinned", "model", "none"]
+                + (["stream"] if name == "minimax_h3_ref2va" else []))
+    p.add_argument("--offload", choices=offloads, default="auto" if extreme else "model",
                    help="auto (extreme page): every model resident from a 64 GB budget, else pinned; pinned: one "
                         "model on the GPU at a time from page-locked CPU memory, the text encoder streamed layer by "
                         "layer; model: one model on the GPU at a time (diffusers' offload); none: every model resident"
@@ -108,8 +99,8 @@ def main(page):
         args.links = ",".join(f"{k}=self" if k == me else f"{k}={url}" for k, url in (
             ("H3 Ref2VA", "https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"),
             ("H3 Image", "https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image")))
-    if name == "h3_flash_ref2va":
-        STEPS["flash"] = args.steps  # the live progress bar's count before the first run
+    if extreme:  # the DiT's names, the page's heading and examples (inference/extreme/demo.py)
+        state.PAGE = page = extreme.configure(args, page, state)
     # First launch: the FP8 VLM (already converted, so the 66 GB bf16 one is neither downloaded nor read into CPU
     # memory; codecopsd.download.ensure_vlm_fp8), the models, the CodecOPSD LoRA (from its Hugging Face repository,
     # codecopsd.download.LORA_REPOS; every load is counted there), then the example media and the stored example
@@ -117,16 +108,17 @@ def main(page):
     # starts.
     if not args.no_download:
         try:
-            ensure([name], results=True, bf16_vlm=args.text_encoder == "bf16")
+            if extreme:
+                extreme.ensure(args)
+            else:
+                ensure([name], results=True, bf16_vlm=args.text_encoder == "bf16")
         except Exception as e:  # e.g. no network: run with what is there
             print(f"[download] failed ({e!r}); continuing with the files already present", flush=True)
     # the VLM: the downloaded FP8 copy, else a saved FP8 VLM, else the bf16 release converted at load (load.vlm_source)
     vlm = vlm_source(args.text_encoder)
     args.vlm_fp8, args.stream_blocks, args.plan, args.pin_vlm = vlm["path"], 0, None, True
-    if name == "h3_flash_ref2va":  # the memory cap, the plan, the VLM line, the hardware report (inference/extreme.py)
-        run = extreme.setup(args.model, args.gpu_memory, args.offload, prefix="[app] ", vlm=vlm)
-        args.gpu_memory, args.plan = run["budget"], run["plan"]  # the budget the page states
-        args.offload, args.stream_blocks, args.pin_vlm = run["offload"], run["stream_blocks"], run["pin_vlm"]
+    if extreme:  # the CPU threads, the memory cap, the plan, the VLM line, the hardware report (inference/extreme/)
+        extreme.setup(args, vlm)
     else:  # the hardware report and the warnings that apply (bf16 VLM files: mapped only when read)
         vlm_notice(vlm, args.offload, prefix="[app] ")
         announce(commit_gb=vlm_files_gb(args.model) if vlm["kind"] in ("converted", "bf16") else None)

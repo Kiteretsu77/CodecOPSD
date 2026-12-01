@@ -28,7 +28,7 @@ from transformers import (
     AutoModelForImageTextToText, AutoProcessor, PreTrainedModel, PreTrainedTokenizerBase, ProcessorMixin,
 )
 
-from ...codec_gazer import MINIMAX_H3, submit_gaze
+from ...codec_pruning import MINIMAX_H3, submit_prune
 from ...configs import load
 from ...models import MiniMaxH3ImageCodecOPSDTransformer2DModel, text_encoder_to_fp8
 from ...models.fp8_linear import load_fp8_text_encoder
@@ -64,7 +64,7 @@ class MiniMaxH3ImageCodecOPSDPipeline(DiffusionPipeline):
     r"""MiniMax-H3-Image (prompt + reference pictures -> image) with a CodecOPSD student condition LoRA.
 
     The CodecOPSD student is a LoRA on the reference rows of the released transformer, distilled on-policy from the released
-    model on only the reference tokens the codec gazer keeps. Without a LoRA (or with `gaze=False` and the LoRA off)
+    model on only the reference tokens codec pruning keeps. Without a LoRA (or with `prune=False` and the LoRA off)
     the pipeline is the released model.
     """
 
@@ -144,25 +144,26 @@ class MiniMaxH3ImageCodecOPSDPipeline(DiffusionPipeline):
         return [vae for vae, _ in pairs], [vision for _, vision in pairs]
 
     @torch.no_grad()
-    def encode(self, prompt, images, generator=None, gaze=True, vlm_drop=None, teacher_text=False, gaze_overrides=None):
+    def encode(self, prompt, images, generator=None, prune=True, vlm_drop=None, teacher_text=False,
+               prune_overrides=None):
         """Everything the transformer reads about one request.
 
         Args:
             images: the reference pictures (PIL), in prompt order (`<Picture 1>`, ...).
             generator: the request's generator; the VAE draws one posterior sample per reference from it.
-            gaze: compute the codec gazer masks of the references.
-            vlm_drop: with `gaze`, None = the released prompt embedding; a number = the student's, whose text encoder reads
-                only the gazed vision tokens, at this picture threshold scale (1.0 = the transformer's mask).
+            prune: compute codec pruning masks of the references.
+            vlm_drop: with `prune`, None = the released prompt embedding; a number = the student's, whose text encoder reads
+                only the kept vision tokens, at this picture threshold scale (1.0 = the transformer's mask).
             teacher_text: also return the released prompt embedding (every vision token), for training.
 
         Returns:
             dict: "latents" ([1, 24, h, w] per reference), "masks" (the transformer's keep-masks, bool [1, h / 2, w / 2]
-            per reference; empty without `gaze`), "vlm_masks" (the student text encoder's masks with `vlm_drop`, else None
+            per reference; empty without `prune`), "vlm_masks" (the student text encoder's masks with `vlm_drop`, else None
             per reference), "text" ([1, L', 5120]: the student's with `vlm_drop`), "text_tags"
             (H3 modality tag of every row of the full presentation [L]), "text_keep" (bool [L]: the rows in "text";
             None = all), and with `teacher_text` "teacher_text" ([1, L, 5120]).
 
-        The gaze runs on the CPU, one thread per reference, while the GPU encodes the references with the VAE. The
+        Codec pruning runs on the CPU, one thread per reference, while the GPU encodes the references with the VAE. The
         seconds of each stage are left in `self.timings` (`stage_times`).
         """
         t0 = time.perf_counter()
@@ -170,39 +171,39 @@ class MiniMaxH3ImageCodecOPSDPipeline(DiffusionPipeline):
         with self._stage("references: resize, copy to the GPU"):
             vae_images, vision_images = self.prepare_references(images)
             # A reference keeps its own size: cut at the top left to whole VAE cells (16 px); its latents then to
-            # whole tokens (32 px), which are the pixels the gazer reads.
+            # whole tokens (32 px), which are the pixels codec pruning reads.
             pixels = [torch.from_numpy(np.array(im)[: im.height // 16 * 16, : im.width // 16 * 16]).to(device)
                       for im in vae_images]
-        vlm_drop = vlm_drop if gaze else None
+        vlm_drop = vlm_drop if prune else None
         t1 = time.perf_counter()  # the references are prepared and on the GPU: the stages below are timed from here
         with ThreadPoolExecutor(max(1, len(pixels))) as pool:
-            gazes = [
-                submit_gaze(pool, p[: p.shape[0] // 32 * 32, : p.shape[1] // 32 * 32].permute(2, 0, 1),
-                            CONFIG["references"]["gaze_kind"], MINIMAX_H3, vlm=vlm_drop if vlm_drop is not None else False,
-                            overrides=gaze_overrides)
+            prune_jobs = [
+                submit_prune(pool, p[: p.shape[0] // 32 * 32, : p.shape[1] // 32 * 32].permute(2, 0, 1),
+                            CONFIG["references"]["prune_kind"], MINIMAX_H3, vlm=vlm_drop if vlm_drop is not None else False,
+                            overrides=prune_overrides)
                 for p in pixels
-            ] if gaze else []
-            gaze_end = [0.0]
-            for g in gazes:  # when the last gaze ends, from the start of `encode`
-                g.add_done_callback(lambda _: gaze_end.__setitem__(0, max(gaze_end[0], time.perf_counter() - t1)))
+            ] if prune else []
+            prune_end = [0.0]
+            for g in prune_jobs:  # when the last pruning job ends, from the start of `encode`
+                g.add_done_callback(lambda _: prune_end.__setitem__(0, max(prune_end[0], time.perf_counter() - t1)))
             with self._stage("references: VAE encode"):
                 latents = self.encode_references(pixels, generator, device)
                 torch.cuda.current_stream(device).synchronize()
             vae_end = time.perf_counter() - t1 if pixels else 0.0
             with self._stage("codec pruning: waiting for it after the VAE"):
-                gazes = [g.result() for g in gazes]
+                prune_jobs = [g.result() for g in prune_jobs]
             masks_end = time.perf_counter() - t1
         del pixels
-        vlm_keeps = [g.vlm_keep for g in gazes] if vlm_drop is not None else None
+        vlm_keeps = [g.vlm_keep for g in prune_jobs] if vlm_drop is not None else None
         t = time.perf_counter()
         with self._stage("text encoder (VLM)"):
             text, text_tags, text_keep = self.encode_prompt(prompt, vision_images, device, vlm_keeps)
             torch.cuda.synchronize(device)
-        self.timings = dict(encode=time.perf_counter() - t0, prepare=t1 - t0, vae=vae_end, gaze=gaze_end[0],
-                            gaze_wait=max(0.0, masks_end - vae_end) if gazes else 0.0, text=time.perf_counter() - t,
-                            text_parallel=False)
-        out = dict(latents=latents, masks=[g.keep for g in gazes], vlm_masks=[g.vlm_keep for g in gazes], text=text,
-                   text_tags=text_tags, text_keep=text_keep)
+        self.timings = dict(encode=time.perf_counter() - t0, prepare=t1 - t0, vae=vae_end, prune=prune_end[0],
+                            prune_wait=max(0.0, masks_end - vae_end) if prune_jobs else 0.0,
+                            text=time.perf_counter() - t, text_parallel=False)
+        out = dict(latents=latents, masks=[g.keep for g in prune_jobs], vlm_masks=[g.vlm_keep for g in prune_jobs],
+                   text=text, text_tags=text_tags, text_keep=text_keep)
         if teacher_text:
             out["teacher_text"] = self.encode_prompt(prompt, vision_images, device)[0] if vlm_keeps else text
         return out
@@ -320,10 +321,10 @@ class MiniMaxH3ImageCodecOPSDPipeline(DiffusionPipeline):
         images: list | Image.Image | None = None,
         height: int | None = None,
         width: int | None = None,
-        gaze: bool | None = None,
+        prune: bool | None = None,
         vlm_drop: bool | None = None,
         vlm_picture_scale: float | str | None = None,
-        gaze_overrides: dict | None = None,
+        prune_overrides: dict | None = None,
         generator: torch.Generator | None = None,
         output_type: str = "pil",
         return_dict: bool = True,
@@ -336,21 +337,21 @@ class MiniMaxH3ImageCodecOPSDPipeline(DiffusionPipeline):
             height, width: output size (default: the first picture's aspect ratio on the 2048 x 2048 area, as the demo;
                 2048 x 2048 without pictures); below 2048 x 2048 pixels it is generated on a canvas of that area and
                 resized back.
-            gaze: give only the reference tokens the codec gazer keeps (default: what the loaded LoRA was trained with,
+            prune: give only the reference tokens codec pruning keeps (default: what the loaded LoRA was trained with,
                 off without a LoRA).
-            vlm_drop: with `gaze`, the student's text encoder reads only the gazed vision tokens of the references
+            vlm_drop: with `prune`, the student's text encoder reads only the kept vision tokens of the references
                 (default: what the loaded LoRA was trained with).
             vlm_picture_scale: with `vlm_drop`, the picture thresholds of the student's text encoder mask are those of the
-                transformer's mask x this scale (default 0.25, `codec_gazer.yaml` vlm_drop.picture_threshold_scale, as
-                in the video model; the v2 LoRA file records 1.0, and 0.25 stays closer to the teacher on the demo cases);
+                transformer's mask x this scale (default 0.25, `codec_pruning.yaml` vlm_drop.picture_threshold_scale, as
+                in the video model; the LoRA file records 1.0);
                 "dit" = the transformer's own mask.
-            gaze_overrides: {"image": {"motion_px": ..., "residual": ...}} replaces the codec pruning thresholds of the
-                pictures (`codec_gazer.yaml` kinds.image) for this call; None = the config's.
+            prune_overrides: {"image": {"motion_px": ..., "residual": ...}} replaces the codec pruning thresholds of the
+                pictures (`codec_pruning.yaml` kinds.image) for this call; None = the config's.
             generator: the VAE's posterior draws (one per reference), then the noise of the image and of the references.
             output_type: "pil" (default), "np", "pt" or "latent".
         """
         lora = getattr(self, "condition_lora_metadata", {})
-        gaze = lora.get("gazer", "none") != "none" if gaze is None else gaze
+        prune = lora.get("gazer", "none") != "none" if prune is None else prune
         vlm_drop = lora.get("vlm_drop", "false") == "true" if vlm_drop is None else vlm_drop
         images = [] if images is None else images if isinstance(images, list) else [images]
         if height is None or width is None:  # the demo's default: the first picture's aspect ratio on the 2048 x 2048 area
@@ -360,16 +361,17 @@ class MiniMaxH3ImageCodecOPSDPipeline(DiffusionPipeline):
         # Where the seconds go (`codecopsd.stats`): `self.clock` after the call, one row per stage.
         self.clock = Clock(getattr(self, "moves", None))
 
-        # 1. References (VAE latents, codec gazer masks) and the prompt (text encoder).
-        scale = True if vlm_picture_scale is None else vlm_picture_scale  # True: codec_gazer.yaml (0.25)
-        enc = self.encode(prompt, images, generator, gaze, scale if vlm_drop else None, gaze_overrides=gaze_overrides)
+        # 1. References (VAE latents, codec pruning masks) and the prompt (text encoder).
+        scale = True if vlm_picture_scale is None else vlm_picture_scale  # True: codec_pruning.yaml (0.25)
+        enc = self.encode(prompt, images, generator, prune, scale if vlm_drop else None,
+                          prune_overrides=prune_overrides)
 
         # 2. Noise (the image, then one draw per reference) and the packed layout of the kept rows.
         with self._stage("noise and packed layout"):
             shape = (1, 24, 1, canvas_h // 16, canvas_w // 16)
             rows, reference_rows = self.pack(enc["latents"], shape, self.scheduler, generator)
             rows, reference_rows = rows.to(device), reference_rows.to(device)
-            keep = torch.cat([m.flatten() for m in enc["masks"]]).to(device) if gaze and images else None
+            keep = torch.cat([m.flatten() for m in enc["masks"]]).to(device) if prune and images else None
             if keep is not None:
                 reference_rows = reference_rows[keep]
             layout = self.layout(enc["text_tags"], enc["latents"], *shape[-2:], device, keep, enc["text_keep"])

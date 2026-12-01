@@ -14,8 +14,9 @@ headroom, and the torch, CUDA and driver versions. `report()` adds what follows 
 is only called here, so it exists once:
 
     attention kernel ("auto")       codecopsd.attention.auto_backend: cuDNN from compute capability 9, SDPA below
-    INT8 GEMMs of HyperFlow Flash   ...transformer_h3_flash.int8_gemm_choice: Triton on 12, cuBLAS on 8.6 / 8.9
     FP8 VLM products                codecopsd.models.fp8_linear.fp8_tensor_cores: FP8 from 8.9, bf16 below
+
+The extreme path's INT8 GEMM kernel is printed by its own start (inference/extreme/plans.py `setup`).
 
 `check()` gives one line per problem that applies: no GPU, a GPU under 12 GB, less CPU memory than the pinned plans
 keep, too little commit headroom to load the VLM under strict overcommit. The demo and the command line print the
@@ -31,7 +32,7 @@ from pathlib import Path
 import torch
 
 GB = 2**30
-# A GPU sold as 12 GB shows PyTorch 11.7 to 12.0 GB; the smallest plan (inference/extreme.py) needs a 12 GB card.
+# A GPU sold as 12 GB shows PyTorch 11.7 to 12.0 GB; the smallest plan (inference/extreme/plans.py) needs a 12 GB card.
 MIN_GPU_GB = 11.5
 
 
@@ -166,25 +167,17 @@ def available_ram_gb(info):
 # ------------------------------------------------------------------------------------------------- what follows
 
 def decisions(info):
-    """What the code picks on this GPU: {"attention", "int8_gemm", "fp8_vlm"}, each a short text."""
+    """What the code picks on this GPU: {"attention", "fp8_vlm"}, each a short text."""
     from codecopsd.attention import auto_backend
     from codecopsd.models.fp8_linear import fp8_tensor_cores
-    from codecopsd.models.transformers.transformer_h3_flash import int8_gemm_choice
 
     gpu = info["gpu"]
     if gpu is None:
-        return dict(attention=auto_backend() + " (no GPU)", int8_gemm="no GPU", fp8_vlm="no GPU")
+        return dict(attention=auto_backend() + " (no GPU)", fp8_vlm="no GPU")
     capability = gpu["capability"]
-    choice = int8_gemm_choice(capability)
-    if choice is not None:
-        int8 = f"{choice} (set by CodecOPSD on compute capability {capability[0]}.{capability[1]})"
-    else:
-        from codecopsd.models.transformers.hyperflow_flash.int8 import resolve_int8_gemm
-        int8 = f"{resolve_int8_gemm(torch.device('cuda', 0))} (HyperFlow H3 Flash's own choice)"
     fp8 = ("FP8 products on the FP8 tensor cores" if fp8_tensor_cores(capability)
            else "bf16 products from the FP8 weights (no FP8 tensor cores below compute capability 8.9)")
-    return dict(attention=f"{auto_backend()} (auto: cudnn from compute capability 9, sdpa below)", int8_gemm=int8,
-                fp8_vlm=fp8)
+    return dict(attention=f"{auto_backend()} (auto: cudnn from compute capability 9, sdpa below)", fp8_vlm=fp8)
 
 
 def report(info=None):
@@ -212,14 +205,13 @@ def report(info=None):
     lines.append(f"software: torch {v['torch']}, CUDA {v['cuda']}, cuDNN {v['cudnn']}, driver {v['driver']}, "
                  f"triton {v['triton']}; PYTORCH_CUDA_ALLOC_CONF={v['alloc_conf'] or '(unset)'}")
     d = decisions(info)
-    lines += [f"attention kernel: {d['attention']}", f"INT8 GEMMs (HyperFlow H3 Flash): {d['int8_gemm']}",
-              f"FP8 text encoder (VLM): {d['fp8_vlm']}"]
+    lines += [f"attention kernel: {d['attention']}", f"FP8 text encoder (VLM): {d['fp8_vlm']}"]
     return "\n".join(f"[hardware] {line}" for line in lines)
 
 
 def check(info=None, ram_gb=None, commit_gb=None):
     """One line per problem that applies: no GPU; a GPU under 12 GB; less CPU memory available than `ram_gb` (what a
-    pinned plan keeps in CPU memory, `extreme.PINNED_RAM_GB`); strict overcommit with less commit headroom than
+    pinned plan keeps in CPU memory, inference/extreme/plans.py); strict overcommit with less commit headroom than
     `commit_gb` (the VLM files, `vlm_files_gb`)."""
     info = info or detect()
     gpu, over, out = info["gpu"], info["overcommit"], []
@@ -249,16 +241,16 @@ def announce(ram_gb=None, commit_gb=None, info=None):
 
 
 def main():
-    """`python -m inference.hardware`: the report, with the warnings of the 12-32 GB plan this GPU would get (its CPU
-    memory) and of loading the bf16 VLM of models/MiniMax-H3-Ref2VA (commit headroom; none with an FP8 VLM on disk,
-    `codecopsd.download.vlm_fp8_source`)."""
+    """`python -m inference.hardware`: the report, with the warnings of the extreme path's 12-48 GB plan this GPU would
+    get (its CPU memory with the default transformer, inference/extreme/plans.py) and of loading the bf16 VLM of
+    models/MiniMax-H3-Ref2VA (commit headroom; none with an FP8 VLM on disk, `codecopsd.download.vlm_fp8_source`)."""
     from codecopsd.download import model_dir, vlm_fp8_source
 
-    from .extreme import PINNED_RAM_GB, memory_plan
+    from .extreme.plans import INT8_PINNED_RAM_GB, memory_plan
     total = cap_gpu_memory()
     pinned = total and memory_plan(total)[1]["offload"] == "pinned"
     bf16 = vlm_fp8_source()[0] is None  # converted at load: its bf16 files are mapped first
-    announce(ram_gb=PINNED_RAM_GB if pinned else None,
+    announce(ram_gb=INT8_PINNED_RAM_GB if pinned else None,
              commit_gb=vlm_files_gb(model_dir("MiniMax-H3-Ref2VA")) if bf16 else None)
 
 

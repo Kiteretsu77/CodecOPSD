@@ -27,14 +27,16 @@ def build_pipe(name, text_encoder=None):
     hooks. `text_encoder`: one already loaded (`preload`)."""
     args = state.ARGS
     lora = args.lora if args.lora and Path(args.lora).exists() else None
-    pipe = build_pipeline(name, args.model, lora, text_encoder=args.text_encoder, sampler=getattr(args, "sampler", None),
-                          sampler_weights=getattr(args, "flash_weights", None), shared_text_encoder=text_encoder,
-                          text_encoder_path=getattr(args, "vlm_fp8", None))  # an FP8 VLM folder (main.py)
-    if name == "h3_flash_ref2va" and getattr(args, "vae_encoder", "released") == "taeh3":  # the extreme path only
-        from .. import extreme
-        extreme.use_taeh3_encoder(pipe, extreme.taeh3_weights(download=not args.no_download))
+    if state.EXTREME is not None:  # the extreme page: its DiT, TAEH3 and the Sol decoder (inference/extreme/)
+        pipe = state.EXTREME.build_pipe(args, lora)
+    else:
+        pipe = build_pipeline(name, args.model, lora, text_encoder=args.text_encoder,
+                              sampler=getattr(args, "sampler", None), shared_text_encoder=text_encoder,
+                              text_encoder_path=getattr(args, "vlm_fp8", None))  # an FP8 VLM folder (main.py)
     time_forward(pipe.transformer)  # before any offload hook, so that moving weights is not counted
-    set_attention(pipe, "auto")  # cudnn on Hopper / Blackwell, sdpa on older GPUs
+    backend = set_attention(pipe, "auto")  # cudnn on Hopper / Blackwell, sdpa on older GPUs
+    if state.EXTREME is not None:  # SageAttention2 (--sage2)
+        state.EXTREME.after_build(pipe, backend)
     capture_masks(pipe)
     count_work(pipe)
     return pipe
@@ -109,8 +111,11 @@ def load(name, report=None):
     gc.collect()
     torch.cuda.empty_cache()
     pipe = build_pipe(name)
-    place(pipe, state.ARGS.offload, getattr(state.ARGS, "stream_blocks", 0),  # pinned: the text encoder streamed
-          pin_text_encoder=getattr(state.ARGS, "pin_vlm", True))
+    if state.EXTREME is not None:  # the extreme page's plan (inference/extreme/plans.py)
+        state.EXTREME.place(pipe)
+    else:
+        place(pipe, state.ARGS.offload, getattr(state.ARGS, "stream_blocks", 0),  # pinned: the text encoder streamed
+              pin_text_encoder=getattr(state.ARGS, "pin_vlm", True))
     if state.ARGS.offload not in ("none", "pinned", "stream"):  # diffusers' model offload
         from codecopsd.offload import time_model_offload
         time_model_offload(pipe)  # its model moves get their own row and show on the live line
@@ -137,7 +142,7 @@ def time_forward(module):
 
 
 def capture_masks(pipe):
-    """Keep the gazer masks and references of the last `encode` (the pipeline calls it once per request)."""
+    """Keep the codec pruning masks and references of the last `encode` (the pipeline calls it once per request)."""
     def keep(out):
         pipe._last_encode = out
         if STATE.get("on_encoded"):

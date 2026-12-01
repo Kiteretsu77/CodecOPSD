@@ -35,7 +35,7 @@ def view_size(height, width, side=VIEW_SIDE):
 
 def dim_dropped(rgb, mask, size, resample=Image.BILINEAR):
     """uint8 [H, W, 3] -> uint8 [h, w, 3] at size (h, w), with the dropped tokens dimmed and greyed. mask: bool [th, tw]
-    on the 32 x 32 pixel token grid of the full picture, counted from the top left (the gazer pads the last row /
+    on the 32 x 32 pixel token grid of the full picture, counted from the top left (codec pruning pads the last row /
     column of a picture whose side is not a multiple of 32)."""
     full_h, full_w = rgb.shape[:2]
     h, w = size
@@ -61,7 +61,7 @@ def read_references(pipe, name):
     sources = STATE.get("sources") or []
     if name == "minimax_h3_image":
         return [("picture", picture, m[0].cpu().numpy(), sources[i] if i < len(sources) else None)
-                for i, (picture, m) in enumerate(zip(gazed_pictures(pipe, STATE["images"]), enc["masks"], strict=True))]
+                for i, (picture, m) in enumerate(zip(pruned_pictures(pipe, STATE["images"]), enc["masks"], strict=True))]
     out = []
     for i, (ref, mask) in enumerate(zip(enc["references"], enc["masks"], strict=True)):
         m = mask.cpu().numpy()
@@ -73,8 +73,8 @@ def read_references(pipe, name):
     return out
 
 
-def gazed_pictures(pipe, images):
-    """The pixels the codec gazer reads of each reference picture of the image model: the VAE's copy, cut at the top
+def pruned_pictures(pipe, images):
+    """The pixels codec pruning reads of each reference picture of the image model: the VAE's copy, cut at the top
     left to whole tokens (32 px), uint8 [H, W, 3]."""
     out = []
     for picture in pipe.prepare_references(images)[0]:
@@ -88,7 +88,7 @@ def draw_references(seen):
     ([dict(kind, number, tokens, natural, frames, fps, height, width, token_frames, grid, kept, total, source)], share)."""
     if not seen:
         return [], None
-    from codecopsd.codec_gazer.codec import frame_groups
+    from codecopsd.codec_pruning.codec import frame_groups
     from codecopsd.pipelines.minimax_h3_ref2va.pipeline_minimax_h3_ref2va import MINIMAX_H3_FPS
     stamp, count, refs, kept, total = time.time_ns(), {"picture": 0, "video": 0}, [], 0, 0
     for kind, pixels, mask, source in seen:

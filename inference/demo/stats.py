@@ -53,15 +53,17 @@ def finish_stats(run, name, who, ex):
         pass
 
 
-# The rows of the table under the results (user 11/26): Student left, Teacher right, the same stages on the same row,
+# The rows of the table under the results: Student left, Teacher right, the same stages on the same row,
 # seconds only; the denoising's token count in its own row under it (thousands), Ours with its cut against the Teacher.
-# A stored stage name maps to its row by its start; a name not listed keeps a row of its own.
+# A stored stage name maps to its row by its start; a name not listed keeps a row of its own. The codec pruning row is
+# the wait for the codec masks after the VAE encode (measured in every run; the codec itself runs on the CPU meanwhile),
+# so it reads "extra time".
 DISPLAY = (("references: ", "references and text encoder (VLM)"), ("text encoder", "references and text encoder (VLM)"),
-           ("noise and packed layout", "references and text encoder (VLM)"), ("codec pruning", "codec pruning"),
+           ("noise and packed layout", "references and text encoder (VLM)"), ("codec pruning", "codec pruning (extra time)"),
            ("denoise", "denoise"), ("VAE decode", "VAE decode"), ("frames to the CPU", "save the result"),
            ("write the ", "save the result"), ("model moves", "model moves (CPU <-> GPU)"),
            ("draw the kept tokens", "other (CPU, page)"), ("other", "other (CPU, page)"))
-ORDER = ("references and text encoder (VLM)", "codec pruning", "denoise", "VAE decode", "save the result",
+ORDER = ("references and text encoder (VLM)", "codec pruning (extra time)", "denoise", "VAE decode", "save the result",
          "model moves (CPU <-> GPU)", "other (CPU, page)")
 TOKENS = re.compile(r"denoise \(([0-9,]+) tokens per step\)")
 
@@ -88,7 +90,7 @@ def stats_html(runs, stored=()):
     table, tokens = {}, {}
     for w in have:
         table[w], tokens[w] = display_rows(runs[w]["stats"])
-    table.get("released", {}).pop("codec pruning", None)  # the Teacher keeps every token: no codec pruning
+    table.get("released", {}).pop("codec pruning (extra time)", None)  # the Teacher keeps every token: no codec pruning
     names = [r for r in ORDER if any(r in table[w] for w in have)]
     names += [r for w in have for r in table[w] if r not in names]
     totals = {w: sum(table[w].values()) for w in have}

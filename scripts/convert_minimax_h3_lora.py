@@ -7,7 +7,7 @@ Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 Convert a MiniMax-H3 or MiniMax-H3-Image CodecOPSD training checkpoint (.pt) into the LoRA file loaded by
 `load_condition_lora` (safetensors).
 
-The training checkpoint also stores the full training config; only the LoRA rank / alpha, the token gazer and the VLM
+The training checkpoint also stores the full training config; only the LoRA rank / alpha, the token pruning and the VLM
 drop are kept. The settings the pipeline implements are checked first, so a checkpoint trained differently fails here
 instead of running with the wrong inputs.
 
@@ -28,7 +28,7 @@ EXPECTED_MODEL = {  # settings implemented by MiniMaxH3CodecOPSDPipeline (ref2va
     "ref2va": {"opcd_student_attention": "full", "condition_video_time": "sequential", "target_audio_rows": "silent"},
     "image": {"opcd_student_attention": "full", "target_audio_rows": "none"},
 }
-GAZERS = {"codec_gazer.fully_droppable_res_meanmax": "codec"}
+PRUNING_METHODS = {"codec_gazer.fully_droppable_res_meanmax": "codec"}
 
 
 def main():
@@ -45,10 +45,10 @@ def main():
         raise SystemExit(f"model_variant {variant!r} is not implemented here: one of {sorted(EXPECTED_MODEL)}")
     wrong = {k: model.get(k) for k, v in EXPECTED_MODEL[variant].items() if model.get(k) != v}
     # the student's VLM drop: picture cutoffs times this scale. MiniMax-H3 implements the scale of
-    # configs/codec_gazer.yaml; MiniMax-H3-Image reads it from the LoRA's metadata.
+    # configs/codec_pruning.yaml; MiniMax-H3-Image reads it from the LoRA's metadata.
     vlm_drop = bool(model.get("opcd_student_vlm_drop"))
     scale = model.get("opcd_student_vlm_picture_threshold_scale", 1.0)
-    if vlm_drop and variant == "ref2va" and scale != load("codec_gazer")["vlm_drop"]["picture_threshold_scale"]:
+    if vlm_drop and variant == "ref2va" and scale != load("codec_pruning")["vlm_drop"]["picture_threshold_scale"]:
         wrong["opcd_student_vlm_picture_threshold_scale"] = scale
     if adapter.get("vlm_vision_rows"):  # a LoRA on the text encoder's vision rows too: not implemented here
         wrong["adapter.vlm_vision_rows"] = True
@@ -57,13 +57,14 @@ def main():
     if wrong:
         raise SystemExit(f"Checkpoint settings differ from this code: {wrong}")
     data = [task["data"] for task in config["tasks"]["definitions"].values()]
-    gazers = {d.get("use_sparse_token") for d in data}
-    # trained with other codec settings than codecopsd.codec_gazer.SETTINGS (threshold overrides, a token grid): refuse
+    methods = {d.get("use_sparse_token") for d in data}
+    # trained with other codec settings than codecopsd.codec_pruning.SETTINGS (threshold overrides, a token
+    # grid): refuse
     plain = {"version": "1.1.3", "video": None, "image": None}
     other = [d.get("codec_gazer_thresholds") for d in data if d.get("codec_gazer_thresholds") != plain]
     other += [d["token_grid"] for d in data if d.get("token_grid")]
-    if len(gazers) != 1 or not gazers <= GAZERS.keys() or other:
-        raise SystemExit(f"Token gazer not implemented by codecopsd.codec_gazer: {gazers}, {other}")
+    if len(methods) != 1 or not methods <= PRUNING_METHODS.keys() or other:
+        raise SystemExit(f"Token pruning not implemented by codecopsd.codec_pruning: {methods}, {other}")
 
     tensors = {}
     for key, value in ckpt["lora_state_dict"].items():
@@ -75,8 +76,8 @@ def main():
     if len(tensors) != (49 * len(MODULES) + 2) * 2:  # the last block has only to_k / to_v
         raise SystemExit(f"Expected {(49 * len(MODULES) + 2) * 2} LoRA tensors, got {len(tensors)}")
     metadata = {
-        "lora_rank": str(adapter["lora_rank"]), "lora_alpha": str(adapter["lora_alpha"]), "gazer": GAZERS[gazers.pop()],
-        "vlm_drop": str(vlm_drop).lower(), "model": variant,
+        "lora_rank": str(adapter["lora_rank"]), "lora_alpha": str(adapter["lora_alpha"]),
+        "gazer": PRUNING_METHODS[methods.pop()], "vlm_drop": str(vlm_drop).lower(), "model": variant,
     }
     if vlm_drop:
         metadata["vlm_picture_threshold_scale"] = str(scale)

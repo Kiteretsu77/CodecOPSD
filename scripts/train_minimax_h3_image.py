@@ -7,11 +7,11 @@ Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 CodecOPSD training of a MiniMax-H3-Image student (settings: src/codecopsd/configs/minimax_h3_image_train.yaml).
 
 Teacher = the released transformer with every reference token; student = the same frozen weights + a LoRA on the
-reference rows, given only the reference tokens the codec gazer keeps. Per update one state k of the released six-step
+reference rows, given only the reference tokens codec pruning keeps. Per update one state k of the released six-step
 grid is drawn: the student takes k steps from noise (no gradients), then at that state its velocity is matched to the
 teacher's (MSE). No target images: a sample is a prompt and its pictures.
 
-    # 1. encode every sample once: text embedding, VAE reference latents, codec gazer masks (one GPU per process)
+    # 1. encode every sample once: text embedding, VAE reference latents, codec pruning masks (one GPU per process)
     python scripts/train_minimax_h3_image.py encode --model MiniMax-H3-Image --data samples.jsonl --out encoded
     # 2. train the LoRA, one sample per GPU (run the same command again to resume)
     accelerate launch --num_processes 4 scripts/train_minimax_h3_image.py train --model MiniMax-H3-Image \\
@@ -19,7 +19,7 @@ teacher's (MSE). No target images: a sample is a prompt and its pictures.
 
 A line of samples.jsonl: {"prompt": "...", "images": ["person.png", "scene.png"], "height": 2048, "width": 2048},
 pictures in prompt order (`<Picture 1>`, ...); height / width default to 2048 x 2048. The training loop (FSDP below
-120 GB, DataLoader workers with the live gaze, checkpoints <out>/lora_<update>.safetensors, resume, <out>/log.jsonl) is
+120 GB, DataLoader workers with live pruning, checkpoints <out>/lora_<update>.safetensors, resume, <out>/log.jsonl) is
 the one of scripts/train_minimax_h3_ref2va.py; every GPU of an update takes a sample with the same canvas and number of
 pictures.
 """
@@ -35,10 +35,10 @@ import torch.nn.functional as F
 from diffusers.image_processor import VaeImageProcessor
 from diffusers.modular_pipelines.minimax_h3_image.before_denoise import get_image_canvas_size
 from PIL import Image
-from train_minimax_h3_ref2va import TEXT_ENCODER_FP8, check_gazes, parser, train, use_config  # the shared training loop
+from train_minimax_h3_ref2va import TEXT_ENCODER_FP8, check_masks, parser, train, use_config  # the shared training loop
 
 from codecopsd import MiniMaxH3ImageCodecOPSDPipeline, MiniMaxH3ImageCodecOPSDTransformer2DModel
-from codecopsd.codec_gazer import MINIMAX_H3, submit_gaze
+from codecopsd.codec_pruning import MINIMAX_H3, submit_prune
 from codecopsd.configs import load
 
 CFG = load("minimax_h3_image_train")
@@ -81,24 +81,24 @@ def encode(args):
               f"{time.time() - tic:.1f} s", flush=True)
 
 
-def gaze_again(sample, pool):
-    """The `Gaze` of every picture of an encoded sample, gazed again from its file on the CPU exactly as `encode` gazed
-    it: the VAE copy, cut to whole 32 px tokens."""
+def prune_again(sample, pool):
+    """The `PruneMasks` of every picture of an encoded sample, pruned again from its file on the CPU exactly as `encode`
+    pruned it: the VAE copy, cut to whole 32 px tokens."""
     vae_images, _ = P.prepare_references(RESIZER, [Image.open(p) for p in sample["images"]])
     scale = vlm_scale()
     futures = []
     for image in vae_images:
         pixels = torch.from_numpy(np.array(image)[: image.height // 32 * 32, : image.width // 32 * 32])
-        futures.append(submit_gaze(pool, pixels.permute(2, 0, 1), INFERENCE["references"]["gaze_kind"], MINIMAX_H3,
+        futures.append(submit_prune(pool, pixels.permute(2, 0, 1), INFERENCE["references"]["prune_kind"], MINIMAX_H3,
                                    vlm=scale if scale is not None else False))
     return [f.result() for f in futures]
 
 
-def prepare(sample, live_gaze, pool):
-    """CPU part of a training sample (DataLoader worker): the masks (gazed again with `live_gaze`, checked against the
+def prepare(sample, live_prune, pool):
+    """CPU part of a training sample (DataLoader worker): the masks (pruned again with `live_prune`, checked against the
     stored ones) and the dense / sparse packed layouts."""
-    if live_gaze:
-        check_gazes(sample, gaze_again(sample, pool), sample["images"])
+    if live_prune:
+        check_masks(sample, prune_again(sample, pool), sample["images"])
     shape = (1, 24, 1, sample["height"] // 16, sample["width"] // 16)
     keep = torch.cat([m.flatten() for m in sample["masks"]])
     sample["shape"], sample["keep"] = shape, keep

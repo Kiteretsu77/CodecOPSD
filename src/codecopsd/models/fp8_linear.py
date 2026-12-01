@@ -34,7 +34,7 @@ copy in process memory, and the pinned offload can page-lock them in place or le
 
 # TODO (RTX PRO 6000 / RTX 5090): FastVideo runs MiniMax-H3 on these GPUs with NVFP4 weights for the DiT, the text
 # encoder, and the VAE decoder by default. Measure speed, GPU memory, and quality against bf16 on an RTX PRO 6000 before
-# adopting any of them (on a B200 the NVFP4 DiT was 1.14-1.3x faster per step but changed the content).
+# adopting any of them.
 
 import json
 from pathlib import Path

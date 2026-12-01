@@ -32,7 +32,7 @@ default_tier: {transfer: 720, i2v: 720, continuation: 720, v2a: 480}   # without
                                                                        # input's aspect ratio at this tier
 num_frames: {transfer: 121, i2v: 121, continuation: 121}   # default output frames (4n + 1); v2a: the input's
 
-gaze_kinds:                     # codec gazer settings (configs/codec_gazer.yaml) of each condition, as trained
+prune_kinds:                    # codec pruning settings (configs/codec_pruning.yaml) of each condition, as trained
   edge: video
   blur: degradation             # a finer x264 motion search (preset veryfast) for degraded real video
   depth: video
@@ -42,7 +42,7 @@ gaze_kinds:                     # codec gazer settings (configs/codec_gazer.yaml
 continuation:
   given_latent_frames: 2        # the released default: 5 given pixel frames
   keep_last_given: true         # CodecOPSD inference: the last given latent frame is given whole (the frame the generated
-                                # video continues from); the earlier given frames are gazed
+                                # video continues from); the earlier given frames are pruned
 
 id_droid:                       # DROID robot inverse dynamics: 17 frames of the three-view canvas -> 16 actions
   canvas: [540, 640]            # wrist view 360 x 640 on top, the two exterior views 180 x 320 each below

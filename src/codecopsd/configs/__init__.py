@@ -4,7 +4,7 @@ Authors: Boyang Wang, Kevin Blackburn-Matzen, Oindrila Saha, Matheus Gadelha, Ze
 
 Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
-Settings of the released code, one commented YAML file per topic (`load("codec_gazer")`)."""
+Settings of the released code, one commented YAML file per topic (`load("codec_pruning")`)."""
 
 from functools import cache
 from importlib.resources import files

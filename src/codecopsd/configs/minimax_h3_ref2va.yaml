@@ -26,15 +26,6 @@ samplers:                   # few-step versions of the released base; `weights` 
   pika:                     # Pika H3 Flex: rank-128 LoRA on every row of the Ref2VA transformer, 6 calls, re-noising
     weights: Pika-H3-Flex/ref2va/adapter.safetensors
     knots: [1000, 750, 500, 250, 100, 40, 0]  # sigma x 1000 before the shift (12); fresh noise after every call
-  fasth3:                   # FastH3 Omni 8-step: full fine-tune with 32 output heads, 8 Euler calls (its
-    weights: FastH3-Omni-8step                # fastvideo_inference.json holds the grid and the shifts)
-  flash:                    # HyperFlow H3 Flash (VideoRebirthAI/hyperflow-h3-flash, folder ref2va_int8_convrot):
-    weights: hyperflow-h3-flash/ref2va_int8_convrot   # a compressed Ref2VA transformer (13.9B, INT8 + low rank,
-    sigmas: [1.0, 0.825217, 0.471725, 0.147401, 0.049626, 0.015517, 0.0]  # 16.3 GB) with its own two-time (t, r)
-                            # 6-step distillation: these raw sigmas, shifted by the scheduler's 12, Euler, no guidance
-    other_steps:            # its 4-step (speed) and 8-step (quality) grids (HyperFlow's schedule.py SIGMA_GRIDS),
-      4: [1.0, 0.681872, 0.205019, 0.036496, 0.0]                               # num_inference_steps=4 / 8
-      8: [1.0, 0.931506, 0.839236, 0.703462, 0.5, 0.296538, 0.160764, 0.068494, 0.0]
 
 references:
   picture_short_edge: [1024, 2048]  # a picture keeps its own short edge within this range: a smaller one is enlarged
@@ -45,17 +36,17 @@ references:
                             # tier whose short edge reaches the output's, so every page size reads its videos at its own
                             # resolution (320 x 576 -> 320 tier, 480 x 832 -> 480, 576 x 1024 -> 576, 768 x 1344 -> 768).
                             # Pika H3 Flex ships the 480 / 544 / 768 tiers only (a 320p output read its videos at 480,
-                            # a 576p output at 768); the 320 and 576 tiers are ours. Then cut and gazed. Without an output
+                            # a 576p output at 768); the 320 and 576 tiers are ours. Then cut and pruned. Without an output
                             # size (training): the 768 canvas, as released
   noise_t: 0.999            # every reference row is noised to t = 0.999 (t = 1 - sigma) and held there, as released
   video_encode: mode        # CodecOPSD: videos are encoded as the VAE posterior mode; pictures as released (sampled, seed 42, float16)
-  gaze_kinds:               # CodecOPSD: codec gazer kind per reference (configs/codec_gazer.yaml): plain RGB only
+  prune_kinds:              # CodecOPSD: codec pruning kind per reference (configs/codec_pruning.yaml): plain RGB only
     image: image
     video: video
   video_drop: 0.70          # CodecOPSD: video references by priority drop, exactly 70 % of their tokens dropped at every
-                            # resolution and length (configs/codec_gazer.yaml); "elastic" or null (the threshold
-                            # decision) as alternatives. Pictures keep the threshold decision.
-  vlm_drop: true            # CodecOPSD: the student's text encoder reads only the gazed vision tokens of the references
+                            # resolution and length (configs/codec_pruning.yaml); null (the threshold decision) as the
+                            # alternative. Pictures keep the threshold decision.
+  vlm_drop: true            # CodecOPSD: the student's text encoder reads only the kept vision tokens of the references
                             # (pictures at the image thresholds x 0.25); used when the loaded LoRA was trained with it
 
 audio: silent               # the audio rows are silent latents, clean (t = 1), never generated
