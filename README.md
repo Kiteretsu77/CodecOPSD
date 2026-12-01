@@ -31,14 +31,13 @@ reference to the sequence, where computation cost grows dramatically.
 We propose **CodecOPSD** to prune the redundant condition tokens with a video codec, and we train a small LoRA on the
 kept tokens via on-policy self-distillation.
 
-On average, CodecOPSD drops $\color{#4493F8}{\boldsymbol{\mathsf{70\%}}}$ of the condition tokens on MiniMax-H3 Ref2VA with almost unchanged
+On average, CodecOPSD drops $\color{#4493F8}{\boldsymbol{\mathsf{70}}}$ \% of the condition tokens on MiniMax-H3 Ref2VA with almost unchanged
 quality and $\color{#1a7f37}{\boldsymbol{\mathsf{1.9x}}}$ faster denoising, and up to $\color{#CF222E}{\boldsymbol{\mathsf{8.4x}}}$ faster with more conditions (three reference
 videos, higher-resolution references, more frames, and a higher drop rate).
-
 CodecOPSD also runs on **consumer GPUs (12 to 32 GB)**: a 5 s 480p video in $\color{#4493F8}{\boldsymbol{\approx\mathsf{31\ s}}}$ end to end
 on an $\color{#1a7f37}{\textsf{RTX 5090}}$ ([Consumer GPUs](#consumer_gpus)).
 
-On MiniMax-H3-Image, it drops $\color{#4493F8}{\boldsymbol{\mathsf{65\%}}}$ of the reference tokens and makes denoising $\color{#1a7f37}{\boldsymbol{\mathsf{2x}}}$ faster. More cases are on
+On MiniMax-H3-Image, it drops $\color{#4493F8}{\boldsymbol{\mathsf{65}}}$ \% of the reference tokens and makes denoising $\color{#1a7f37}{\boldsymbol{\mathsf{2x}}}$ faster. More cases are on
 the <a href="https://kiteretsu77.github.io/CodecOPSD_website/" target="_blank" rel="noopener">project page</a>.
 
 🎬 [Visualization](#visualization) **|** 🔥 [News](#news) **|** 🔧 [Installation](#installation) **|** ⚡ [Quickstart](#quick_start) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Train](#training) **|** 📜 [License](#license)
