@@ -11,7 +11,8 @@
 **CodecOPSD** prunes the redundant condition tokens with a video codec, and trains a small LoRA on the kept tokens via
 on-policy self-distillation. On average, CodecOPSD drops $\color{#4493F8}{\boldsymbol{\mathsf{70}}}$ \% of the condition
 tokens with almost unchanged quality and $\color{#1a7f37}{\boldsymbol{\mathsf{1.9x}}}$ faster denoising (with our
-adjusted reference resolution, we reach $\color{#CF222E}{\boldsymbol{\mathsf{3.3\text{-}4.2x}}}$ faster in total).
+adjusted reference resolution, we reach $\color{#CF222E}{\boldsymbol{\mathsf{3x}}}$ faster in total). With more conditions, denoising gets up to
+$\color{#CF222E}{\boldsymbol{\mathsf{8x}}}$ faster.
 
 This folder is Linux-only sample code that brings CodecOPSD to ComfyUI's native MiniMax-H3 Ref2VA (reference to video
 and audio). You are welcome to build on it in your own repo, for example a Windows port. As part of the paper's code,
@@ -174,8 +175,21 @@ MiniMax H3 Reference to Video, before and after (the last five options are new):
 
 ## Speed and memory
 
-One 6.6 s video at 480p from one reference video, 6 steps, first run after ComfyUI starts, no memory flags. We also ran
-up to 36 cases of our demo app per GPU (1 to 7 references, up to 15 s and 768p) with no failure or out-of-memory error.
+Our example `CodecOPSD_anime_karate_turbo4` (2 pictures + 1 video, 832 x 480, 124 frames, 4 steps) on one RTX 5090,
+32 GB, with SageAttention, timed as a new request after the models are loaded:
+
+| workflow | time | denoising | GPU memory, peak |
+|---|---|---|---|
+| ComfyUI standard workflow | 98.0 s | 68.0 s | 31.3 GiB |
+| + CodecOPSD | 37.6 s (2.6x) | 15.6 s (4.4x) | 31.1 GiB |
+
+The ComfyUI standard workflow is the [template](#built-on) without our two nodes. We also ran up to 36 cases of our
+demo app per GPU (1 to 7 references, up to 15 s and 768p) with no failure or out-of-memory error.
+
+<details>
+<summary>Other GPUs: one 6.6 s video at 480p from one reference video, 6 steps, first run after ComfyUI starts</summary>
+
+No memory flags, no SageAttention.
 
 | GPU | workflow | time | GPU memory, peak | CPU memory, peak |
 |---|---|---|---|---|
@@ -188,9 +202,10 @@ up to 36 cases of our demo app per GPU (1 to 7 references, up to 15 s and 768p) 
 | RTX 4070, 12 GB | ComfyUI standard workflow | 1051 s | 11.3 GiB | 36.5 GiB |
 | | + CodecOPSD | 266 s (4.0x) | 11.4 GiB | 36.3 GiB |
 
-The ComfyUI standard workflow is the [template](#built-on) without our two nodes. The peaks follow the machine: ComfyUI
-keeps as many model weights as fit on the GPU and the rest in free CPU memory, so both workflows fill about the same;
-with less CPU memory, ComfyUI reloads weights more often and runs more slowly.
+The peaks follow the machine: ComfyUI keeps as many model weights as fit on the GPU and the rest in free CPU memory, so
+both workflows fill about the same; with less CPU memory, ComfyUI reloads weights more often and runs more slowly.
+
+</details>
 
 ## Notes
 
