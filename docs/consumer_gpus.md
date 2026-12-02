@@ -51,7 +51,8 @@ Everything not listed here is as in the standard app: codec pruning, VLM pruning
 4. **Attention.** [SageAttention2](https://github.com/thu-ml/SageAttention) runs the self-attention of the transformer
    blocks (`--sage2 on`, the default): faster, not exact. It needs the `sageattention` package built for your GPU;
    without it, the run says why and the blocks keep the attention kernel of the GPU generation (sections below).
-   `--sage2 off` keeps that kernel everywhere.
+   `--sage2 off` keeps that kernel everywhere. The RTX 5090 times in the README and in
+   `inference/extreme/example_times/` were measured with it; how to install it is under Requirements below.
 5. **GPU memory.** One plan per card size, picked from the GPU's memory or from `--gpu-memory` (on a larger GPU this
    also caps the process to that size, so it shows what that card does).
 
@@ -100,6 +101,15 @@ Everything not listed here is as in the standard app: codec pruning, VLM pruning
   adapter and base tensors (`models/pi-H3/`, 0.6 GB), the Sol-H3-VAE decoder (3.6 GB), TAEH3 (23 MB) and the LoRA
   (2.6 GB). `--dit pika` reads Pika H3 Flex (2.8 GB) instead of pi-H3; `--dit flash` reads
   `models/hyperflow-h3-flash/ref2va_int8_convrot/` (16.3 GB) instead of both.
+- SageAttention2, for the measured speed (item 4). `pip install` does not install it; build it once for your GPU, in
+  the same environment (CUDA 12.8 or newer):
+
+  ```bash
+  git clone https://github.com/thu-ml/SageAttention.git && cd SageAttention
+  TORCH_CUDA_ARCH_LIST=12.0 pip install . --no-build-isolation   # 12.0: RTX 50, 8.9: RTX 40, 8.6: RTX 30
+  ```
+
+  Without it the app still runs on the GPU's own attention kernel, with slower transformer steps.
 
 ## RTX 30 series (Ampere)
 

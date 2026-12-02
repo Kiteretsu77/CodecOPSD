@@ -1,0 +1,29 @@
+[project]
+name = "comfyui-codecopsd"
+description = "CodecOPSD for ComfyUI's native MiniMax-H3 Ref2VA: codec pruning drops the redundant reference tokens before the DiT, and the CodecOPSD LoRA runs on the kept reference rows only."
+version = "0.1.0"
+license = { text = "CodecOPSD License (free for research; commercial use needs a license): LICENSE of https://github.com/Kiteretsu77/CodecOPSD" }
+requires-python = ">=3.10"
+classifiers = [
+  "Operating System :: POSIX :: Linux",  # the codec reader (codecopsd-codec) has Linux wheels only
+  "Environment :: GPU :: NVIDIA CUDA",
+]
+dependencies = [
+  "codecopsd-codec @ https://github.com/Kiteretsu77/CodecOPSD/releases/download/v0.1.0/codecopsd_codec-0.1.0-cp310-abi3-linux_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "codecopsd-codec @ https://github.com/Kiteretsu77/CodecOPSD/releases/download/v0.1.0/codecopsd_codec-0.1.0-cp310-abi3-linux_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'",
+  "imageio-ffmpeg==0.7.0",
+  "pyyaml",
+  "huggingface_hub",
+  "safetensors",
+]
+
+[project.urls]
+Repository = "https://github.com/Kiteretsu77/CodecOPSD"
+Documentation = "https://github.com/Kiteretsu77/CodecOPSD/tree/main/comfyui"
+Issues = "https://github.com/Kiteretsu77/CodecOPSD/issues"
+
+[tool.comfy]
+PublisherId = ""
+DisplayName = "ComfyUI-CodecOPSD"
+Icon = ""
+requires-comfyui = ">=0.37.0"

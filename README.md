@@ -40,7 +40,7 @@ on an $\color{#1a7f37}{\textsf{RTX 5090}}$ ([Consumer GPUs](#consumer_gpus)).
 On MiniMax-H3-Image, it drops $\color{#4493F8}{\boldsymbol{\mathsf{65}}}$ \% of the reference tokens and makes denoising $\color{#1a7f37}{\boldsymbol{\mathsf{2x}}}$ faster. More cases are on
 the <a href="https://kiteretsu77.github.io/CodecOPSD_website/" target="_blank" rel="noopener">project page</a>.
 
-🎬 [Visualization](#visualization) **|** 🔥 [News](#news) **|** 🔧 [Installation](#installation) **|** ⚡ [Quickstart](#quick_start) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Train](#training) **|** 📜 [License](#license)
+🎬 [Visualization](#visualization) **|** 🔥 [News](#news) **|** 🔧 [Installation](#installation) **|** ⚡ [Quickstart](#quick_start) **|** <img src="comfyui/assets/readme/comfyui_logo.svg" height="18" alt=""> [ComfyUI](#comfyui) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Train](#training)
 
 ⭐ **If you like CodecOPSD, please help ⭐⭐star⭐⭐ this repo. Thanks!** 🤗
 
@@ -127,7 +127,7 @@ on its own rollouts from the teacher, which sees every condition token:
 - **2026-11-27**: H3-Image on Hugging Face: [model](https://huggingface.co/HikariDawn/CodecOPSD-H3-Image) and
   [Space](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image).
 - **2026-11-30**: Fully optimized MiniMax-H3 Ref2VA for edge GPUs (12 to 32 GB): see [Consumer GPUs](#consumer_gpus).
-- [ ] ComfyUI version
+- [ ] [ComfyUI version](#comfyui)
 - [ ] Check the training code
 - [ ] Extend to Cosmos 3 Nano
 - [ ] Extend to Qwen-Image 2.1
@@ -211,6 +211,26 @@ What the extreme app has ([docs/consumer_gpus.md](docs/consumer_gpus.md)):
 - "Where the time went" under each result lists the stages; outputs/app/stats.jsonl keeps one line per run.
 
 </details>
+
+## <a name="comfyui"></a> ComfyUI <img src="comfyui/assets/readme/comfyui_logo.svg" height="24" alt="ComfyUI logo">
+
+CodecOPSD also runs in ComfyUI on its native MiniMax-H3 Ref2VA, as sample code for Linux. It changes only
+$\color{#4493F8}{\boldsymbol{\mathsf{two\ nodes}}}$ of ComfyUI's graph; the rest is ComfyUI's own:
+
+1. $\color{#1a7f37}{\boldsymbol{\mathsf{MiniMax\ H3\ Reference\ to\ Video\ with\ CodecOPSD}}}$: our reference encode,
+   with codec pruning on the references.
+2. $\color{#1a7f37}{\boldsymbol{\mathsf{CodecOPSD\ LoRA}}}$: our LoRA on the reference rows, and the drop of the pruned
+   tokens before the DiT.
+
+<p align="center">
+  <img src="comfyui/assets/readme/workflow_simple.png" width="75%" alt="The two CodecOPSD nodes in ComfyUI's Ref2VA graph">
+</p>
+
+- **Works on:** RTX 3080 Ti, RTX 4070 / 4070 SUPER / 4070 Ti / 4070 Ti SUPER, RTX 4080 / 4080 SUPER, RTX 4090,
+  RTX 5060 Ti 16 GB, RTX 5070 / 5070 Ti, RTX 5080, RTX 5090 (12-32 GB GPU memory)
+- **Min CPU memory requirement:** 32 GB
+
+Instructions are in [comfyui/README.md](comfyui/README.md).
 
 ## <a name="inference"></a> Inference 🚀
 
