@@ -127,7 +127,9 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
             drop, overrides = float(drop_rate) / 100.0, {"video": {"select": "exact"}}
         vlm = bool(vlm_drop) and gaze
 
-        pool = ThreadPoolExecutor(max(1, len(refs)), thread_name_prefix="codecopsd_gaze")
+        # at most 3 x264 encodes at a time: each one already runs many threads, and 6 at once ran out of memory on an
+        # 8 GB Windows machine (the masks do not depend on how many run together)
+        pool = ThreadPoolExecutor(max(1, min(3, len(refs))), thread_name_prefix="codecopsd_gaze")
         tg = time.perf_counter()
         futures = glue.submit_gazes(pool, refs, drop, vlm, overrides) if gaze else []
         gaze_end = [0.0]

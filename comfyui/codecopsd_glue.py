@@ -56,18 +56,18 @@ else:
     from .codecopsd_lib.configs import load as load_config  # noqa: E402
     CODE_SOURCE = "codecopsd_lib/ (bundled)"
 
-LINUX = sys.platform.startswith("linux")
-READER_MISSING_LINUX = "the codec reader of codec pruning (package codecopsd-codec) is not installed"
-NOT_LINUX = "codec pruning needs the Linux codec reader; Windows and macOS are not supported yet"
+HAS_WHEEL = sys.platform.startswith("linux") or sys.platform == "win32"  # the codec reader has wheels for these
+READER_MISSING = "the codec reader of codec pruning (package codecopsd-codec) is not installed"
+NO_WHEEL = "codec pruning needs the codec reader, built for Linux and Windows only; macOS is not supported yet"
 
 
 def reader_problem():
     """None when codec pruning can run on this machine, else why not (logged at start, raised at Run)."""
-    if not LINUX:
-        return NOT_LINUX
+    if not HAS_WHEEL:
+        return NO_WHEEL
     if importlib.util.find_spec("codecopsd_codec") is None:
         req = Path(__file__).resolve().parent / "requirements.txt"
-        return f"{READER_MISSING_LINUX}: run `{sys.executable} -m pip install -r {req}`"
+        return f"{READER_MISSING}: run `{sys.executable} -m pip install -r {req}`"
     return None
 
 

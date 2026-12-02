@@ -159,22 +159,25 @@ def _signals(rgb, cfg, grid, token_px=32):
     try:
         from codecopsd_codec import read  # the H.264 reader, a dependency of this package (pyproject.toml)
     except ImportError as e:
-        raise ImportError("the H.264 reader of codec pruning (package codecopsd-codec, Linux x86_64) is missing: "
+        raise ImportError("the H.264 reader of codec pruning (package codecopsd-codec) is missing: "
                           "reinstall with `pip install -e .`") from e
 
     t, h, w, _ = rgb.shape
     encode, gop = _CONFIG["encode"], cfg["gop"]
-    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+    # a closed file in a temporary folder, not an open NamedTemporaryFile: Windows does not let ffmpeg write a file
+    # that is still open
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "condition.mp4")
         # x264's thread count changes its decisions: pin it to x264's own choice on a machine with many CPUs (one
         # thread per two macroblock rows), which the students were trained with.
         subprocess.run(
             [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
              f"{w}x{h}", "-r", str(FPS), "-i", "-", "-an", "-c:v", "libx264", "-preset", cfg["preset"], "-crf",
              str(cfg["crf"]), "-g", str(gop), "-threads", str(max(1, (h + 15) // 16 // 2)), "-pix_fmt", encode["pix_fmt"],
-             "-x264-params", f"keyint={gop}:min-keyint={gop}:{encode['x264_params']}", f.name],
+             "-x264-params", f"keyint={gop}:min-keyint={gop}:{encode['x264_params']}", path],
             input=memoryview(rgb.numpy()).cast("B"), check=True,
         )
-        signals = read(f.name, t, h, w, DECODE_THREADS)
+        signals = read(path, t, h, w, DECODE_THREADS)
 
     # per 16 x 16 macroblock -> per token: n x n macroblocks (n = token_px / 16), the most of the frames of a token frame
     motion, res, skip = (np.frombuffer(b, d).reshape(t, h // 16, w // 16)

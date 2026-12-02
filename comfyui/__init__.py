@@ -2,8 +2,8 @@
 
 Two nodes (nodes.py): "MiniMax H3 Reference to Video with CodecOPSD" and "CodecOPSD LoRA". Ready graphs:
 example_workflows/. Dependencies: requirements.txt (the codec reader codecopsd-codec, imageio-ffmpeg); the CodecOPSD
-code the nodes run is bundled in codecopsd_lib/. Linux only for now: on Windows and macOS the nodes are registered,
-and a Run with codec pruning on stops with a clear message.
+code the nodes run is bundled in codecopsd_lib/. Linux and Windows: on macOS the nodes are registered, and a Run
+with codec pruning on stops with a clear message.
 """
 
 import logging

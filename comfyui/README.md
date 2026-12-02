@@ -14,8 +14,8 @@ tokens with almost unchanged quality and $\color{#1a7f37}{\boldsymbol{\mathsf{1.
 adjusted reference resolution, we reach $\color{#CF222E}{\boldsymbol{\mathsf{3x}}}$ faster in total). With more conditions, denoising gets up to
 $\color{#CF222E}{\boldsymbol{\mathsf{8x}}}$ faster.
 
-This folder is Linux-only sample code that brings CodecOPSD to ComfyUI's native MiniMax-H3 Ref2VA (reference to video
-and audio). You are welcome to build on it in your own repo, for example a Windows port. As part of the paper's code,
+This folder is sample code that brings CodecOPSD to ComfyUI's native MiniMax-H3 Ref2VA (reference to video
+and audio). You are welcome to build on it in your own repo. As part of the paper's code,
 this repo takes no pull requests.
 
 ⭐ **If you like CodecOPSD, please help ⭐⭐star⭐⭐ this repo. Thanks!** 🤗
@@ -50,8 +50,8 @@ The rest of the graph is ComfyUI's own.
 | `patch.py` | node 2: the LoRA on the reference rows and the token drop; the VLM drop of node 1 |
 | `codecopsd_lib/` | the CodecOPSD code the nodes need (codec pruning, configs, LoRA load counter), copied unchanged from `src/codecopsd/` |
 | `web/codecopsd.js` | red title bars on the two nodes |
-| `assets/` | `readme/`: the pictures of this README; `example_workflows/`: the ready graphs and their thumbnails; `example_inputs/`: references and prompt of the example; `example_outputs/`: our results |
-| `example_workflows` | a link to `assets/example_workflows/`: ComfyUI lists a pack's Templates only from this folder name at the pack root |
+| `assets/` | `readme/`: the pictures of this README; `example_inputs/`: references and prompt of the example; `example_outputs/`: our results |
+| `example_workflows/` | the ready graphs and their thumbnails, where ComfyUI looks for a pack's Templates |
 | `run.py`, `api_workflows/` | the command line and the graphs it fills |
 
 </details>
@@ -70,7 +70,7 @@ and uses its helper functions. All models but our LoRA come from Comfy-Org and P
 
 | | |
 |---|---|
-| OS | Linux x86_64 (an aarch64 wheel exists, untested here), glibc 2.28 or newer; Windows and macOS: not supported yet |
+| OS | Linux x86_64 (an aarch64 wheel exists, untested here), glibc 2.28 or newer; Windows x86_64 (codec pruning tested, a full GPU run not yet); macOS: not supported yet |
 | ComfyUI | v0.37.0 and v0.47.0 tested |
 | Python | 3.10 or newer (tested 3.12) |
 | PyTorch | the one of your ComfyUI, no pin (tested 2.11.0 with CUDA 13.0 and 2.15.0 with CUDA 13.2) |
@@ -78,7 +78,7 @@ and uses its helper functions. All models but our LoRA come from Comfy-Org and P
 | CPU memory | 32 GB minimum (less may also work; we have not fully tested it) |
 | Disk | 47 GB of models (51 GB with the 4-step LoRA) |
 
-## Install (Linux)
+## Install
 
 ```bash
 COMFYUI=/path/to/ComfyUI     # Please fill in: your ComfyUI folder, the one that holds main.py
@@ -87,7 +87,8 @@ cp -r CodecOPSD/comfyui "$COMFYUI/custom_nodes/ComfyUI-CodecOPSD"
 cd "$COMFYUI/custom_nodes/ComfyUI-CodecOPSD" && python -m pip install -r requirements.txt
 ```
 
-- Run the pip line with the Python that runs ComfyUI (activate its environment first). This installs our codec reader (required, from this repo's GitHub Release) and
+- Run the pip line with the Python that runs ComfyUI (activate its environment first). Windows portable ComfyUI: copy
+  the folder the same way and run `..\..\..\python_embeded\python.exe -m pip install -r requirements.txt` in it. This installs our codec reader (required, from this repo's GitHub Release) and
   `imageio-ffmpeg` 0.7.0 (pinned: its x264 build is part of codec pruning). If pip calls the reader wheel invalid, run
   it again.
 - Restart ComfyUI: the log shows `[CodecOPSD] codec pruning ready`.
@@ -209,7 +210,7 @@ both workflows fill about the same; with less CPU memory, ComfyUI reloads weight
 
 ## Notes
 
-- Linux only: the codec reader is built for Linux.
+- The codec reader is built for Linux and Windows (x86_64); macOS is not supported yet.
 - SageAttention is optional and faster: `python -m pip install sageattention`, then start ComfyUI with
   `--use-sage-attention` (tested on the RTX 5090).
 - Other packs that patch the same H3 blocks or attention may conflict.
