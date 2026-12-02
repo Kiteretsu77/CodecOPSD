@@ -127,6 +127,7 @@ on its own rollouts from the teacher, which sees every condition token:
 - **2026-11-27**: H3-Image on Hugging Face: [model](https://huggingface.co/HikariDawn/CodecOPSD-H3-Image) and
   [Space](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image).
 - **2026-11-30**: Fully optimized MiniMax-H3 Ref2VA for edge GPUs (12 to 32 GB): see [Consumer GPUs](#consumer_gpus).
+- **2026-12-02**: CodecOPSD in ComfyUI on its native MiniMax-H3 Ref2VA, with example workflows: see [ComfyUI](#comfyui).
 - [x] [ComfyUI version](#comfyui)
 - [ ] Check the training code
 - [ ] Extend to Cosmos 3 Nano
