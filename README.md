@@ -128,6 +128,7 @@ on its own rollouts from the teacher, which sees every condition token:
   [Space](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image).
 - **2026-11-30**: Fully optimized MiniMax-H3 Ref2VA for edge GPUs (12 to 32 GB): see [Consumer GPUs](#consumer_gpus).
 - **2026-12-02**: CodecOPSD in ComfyUI on its native MiniMax-H3 Ref2VA, with example workflows: see [ComfyUI](#comfyui).
+- **2026-12-03**: Windows tested (RTX 5070 Ti Laptop): 2.25x faster at the same resolution, 3.4x vs. ComfyUI's standard workflow.
 - [x] [ComfyUI version](#comfyui)
 - [ ] Check the training code
 - [ ] Extend to Cosmos 3 Nano
@@ -215,7 +216,7 @@ What the extreme app has ([docs/consumer_gpus.md](docs/consumer_gpus.md)):
 
 ## <a name="comfyui"></a> ComfyUI <img src="comfyui/assets/readme/comfyui_logo.svg" height="24" alt="ComfyUI logo">
 
-CodecOPSD also runs in ComfyUI on its native MiniMax-H3 Ref2VA, as sample code for Linux. It changes only
+CodecOPSD also runs in ComfyUI on its native MiniMax-H3 Ref2VA, as sample code for Linux and Windows. It changes only
 $\color{#4493F8}{\boldsymbol{\mathsf{two\ nodes}}}$ of ComfyUI's graph; the rest is ComfyUI's own:
 
 1. $\color{#1a7f37}{\boldsymbol{\mathsf{MiniMax\ H3\ Reference\ to\ Video\ with\ CodecOPSD}}}$: our reference encode,

@@ -70,7 +70,7 @@ and uses its helper functions. All models but our LoRA come from Comfy-Org and P
 
 | | |
 |---|---|
-| OS | Linux x86_64 (an aarch64 wheel exists, untested here), glibc 2.28 or newer; Windows x86_64 (codec pruning tested, a full GPU run not yet); macOS: not supported yet |
+| OS | Linux x86_64 (an aarch64 wheel exists, untested here), glibc 2.28 or newer; Windows x86_64 (tested end to end with portable ComfyUI on an RTX 5070 Ti Laptop GPU, 12 GB); macOS: not supported yet |
 | ComfyUI | v0.37.0 and v0.47.0 tested |
 | Python | 3.10 or newer (tested 3.12) |
 | PyTorch | the one of your ComfyUI, no pin (tested 2.11.0 with CUDA 13.0 and 2.15.0 with CUDA 13.2) |
@@ -124,6 +124,10 @@ curl -L -o loras/pika_h3_flex_ref2va_comfy_bf16.safetensors \
 # only for 4 steps
 hf download Pika-Labs/Pika-H3-Flex-Turbo-LoRA pika_h3_flex_turbo_4step_ref2va.safetensors --local-dir loras
 ```
+
+Windows portable ComfyUI: its `hf` command does not run (its `hf.exe` points to the Python of the machine that built
+the package, and the embedded Python has no `venv`). Download the files from the links in the table above, or in
+PowerShell with `curl.exe -L -o <file> <link>` (`curl` alone is `Invoke-WebRequest` there).
 
 </details>
 
@@ -207,6 +211,14 @@ The peaks follow the machine: ComfyUI keeps as many model weights as fit on the 
 both workflows fill about the same; with less CPU memory, ComfyUI reloads weights more often and runs more slowly.
 
 </details>
+
+Laptop, Windows: RTX 5070 Ti Laptop GPU, 12 GB (about 1.5x slower than the desktop RTX 5070 Ti, estimated from 5888 vs
+8960 CUDA cores), 32 GB CPU memory, `CodecOPSD_anime_karate_flex6`, first run after ComfyUI starts, no SageAttention:
+
+| workflow | time | denoising | GPU memory, peak |
+|---|---|---|---|
+| ComfyUI standard workflow | 796 s | 674 s | 11.2 GiB |
+| + CodecOPSD | 234 s (3.4x) | 144 s (4.7x) | 11.2 GiB |
 
 ## Notes
 
