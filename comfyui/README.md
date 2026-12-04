@@ -20,6 +20,13 @@ this repo takes no pull requests.
 
 ⭐ **If you like CodecOPSD, please help ⭐⭐star⭐⭐ this repo. Thanks!** 🤗
 
+## Updates
+
+- **2026-12-02**: Initial code: our [two nodes](#two-modules), with the reference resolution and the reference video
+  frames read as in our training.
+- **2026-12-02**: [Windows support](#install).
+- **2026-12-03**: Faster VLM: our encode node runs the VLM in bfloat16, as MiniMax does, instead of ComfyUI's float32, which speed up the inference.
+
 ## Two modules
 
 CodecOPSD changes only $\color{#4493F8}{\boldsymbol{\mathsf{two\ places}}}$ of ComfyUI's Ref2VA graph, one node each.
@@ -47,7 +54,10 @@ The rest of the graph is ComfyUI's own.
 |---|---|
 | `nodes.py` | the two nodes |
 | `codecopsd_glue.py` | node 1: reference decode, sizing and codec pruning |
-| `patch.py` | node 2: the LoRA on the reference rows and the token drop; the VLM drop of node 1 |
+| `vlm.py` | node 1: our copy of ComfyUI's MiniMax H3 VLM encode, with the VLM drop and bfloat16 compute built in |
+| `vae_encode.py` | node 1: our copy of ComfyUI's reference VAE encode (H3 video VAE and TAEH3) |
+| `h3_helpers.py` | node 1: helper functions copied from ComfyUI's MiniMax H3 node |
+| `patch.py` | node 2: the LoRA on the reference rows and the token drop |
 | `codecopsd_lib/` | the CodecOPSD code the nodes need (codec pruning, configs, LoRA load counter), copied unchanged from `src/codecopsd/` |
 | `web/codecopsd.js` | red title bars on the two nodes |
 | `assets/` | `readme/`: the pictures of this README; `example_inputs/`: references and prompt of the example; `example_outputs/`: our results |
@@ -64,7 +74,9 @@ with our two nodes swapped in; the 4-step one takes its sampler settings from
 [this RTX 5090 post](https://ai-muninn.com/en/blog/pika-h3-flex-rtx5090-whitebox-orbit). Our encode node starts from
 ComfyUI's MiniMax H3 Reference to Video
 ([comfy_extras/nodes_minimax_h3.py](https://github.com/Comfy-Org/ComfyUI/blob/master/comfy_extras/nodes_minimax_h3.py))
-and uses its helper functions. All models but our LoRA come from Comfy-Org and Pika Labs ([Models](#models)).
+and carries its own complete copy of that node's reference encode (video VAE encode and VLM), changed in place for
+CodecOPSD, so later ComfyUI changes to that code do not reach it. The models still load with ComfyUI's stock loader nodes, and like
+ComfyUI's own node it encodes on one GPU. All models but our LoRA come from Comfy-Org and Pika Labs ([Models](#models)).
 
 ## Requirements
 

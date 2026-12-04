@@ -3,16 +3,16 @@
 - "MiniMax H3 Reference to Video with CodecOPSD" (node id CodecOPSDRef2VAEncode) replaces "MiniMax H3 Reference to
   Video": references sized by mode (Adjusted (CodecOPSD), the default, as the CodecOPSD app sizes them; Official;
   Original: codecopsd_glue.SIZE_MODES), codec pruning started on CPU threads first, the VAE encode on the GPU
-  meanwhile, then the VLM encode with the VLM drop. The keep masks ride inside the conditioning (each "minimax_refs"
-  block), so no extra link is needed. A reference video is ComfyUI's own Load Video output (VIDEO, decoded here the
-  app's way) or any IMAGE frames.
+  meanwhile, then the VLM encode with the VLM drop. The VAE encode (vae_encode.py) and the VLM encode (vlm.py) are our
+  own copies of ComfyUI's, run on the modules the stock loaders return. The keep masks ride inside the conditioning
+  (each "minimax_refs" block), so no extra link is needed. A reference video is ComfyUI's own Load Video output (VIDEO,
+  decoded here the app's way) or any IMAGE frames.
 - "CodecOPSD LoRA" (MODEL -> MODEL) applies our LoRA to the reference rows only and drops the tokens the masks drop.
 """
 
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext
 
 import torch
 
@@ -22,13 +22,16 @@ import folder_paths
 import node_helpers
 import nodes as comfy_nodes
 from comfy_api.latest import ComfyExtension, io
-from comfy_extras.nodes_minimax_h3 import FPS, _empty_av_latent, _encode_ref_audio
 
 from . import codecopsd_glue as glue
 from . import patch
+from . import vae_encode
+from . import vlm
+from .h3_helpers import FPS, empty_av_latent, encode_ref_audio
 from .codecopsd_lib.download import count_lora_load
 
 PRUNING = ["default", "priority", "threshold", "off"]
+VLM_PRECISION = list(vlm.PRECISIONS)
 
 
 def _sync():
@@ -87,6 +90,8 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
                                tooltip="Adjusted (CodecOPSD): short edge kept within 1024-2048\nOfficial setting: as ComfyUI's node (the output's pixel area)\nExact input size: the picture's own size"),
                 io.Combo.Input("video_size", options=glue.SIZE_MODES, default=glue.SIZE_MODES[0], optional=True,
                                tooltip="Adjusted (CodecOPSD): at the output size\nOfficial setting: as ComfyUI's node (768p)\nExact input size: the video's own size"),
+                io.Combo.Input("vlm_precision", options=VLM_PRECISION, default=VLM_PRECISION[0], optional=True,
+                               tooltip="bf16: the VLM computes in bfloat16, as MiniMax and our Space run it (about 4x faster)\nfp32: ComfyUI's default for text encoders (float32)"),
                 io.Autogrow.Input("ref_images", optional=True, template=io.Autogrow.TemplatePrefix(
                     input=io.Image.Input("ref_image", tooltip="Reference picture (kept at its own short edge within 1024-2048)"),
                     prefix="ref_image_", min=0, max=9)),
@@ -106,10 +111,11 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
 
     @classmethod
     def execute(cls, clip, prompt, width, height, length, codec_pruning="default", drop_rate=66, vlm_drop=True,
-                picture_size=glue.SIZE_MODES[0], video_size=glue.SIZE_MODES[0], vae=None, audio_vae=None, ref_images=None, ref_videos=None, ref_video_audios=None,
+                picture_size=glue.SIZE_MODES[0], video_size=glue.SIZE_MODES[0], vlm_precision=VLM_PRECISION[0], vae=None, audio_vae=None, ref_images=None, ref_videos=None, ref_video_audios=None,
                 ref_audios=None) -> io.NodeOutput:
         t0 = time.perf_counter()
-        latent, frame_count = _empty_av_latent(width, height, length)
+        vlm.check_clip(clip)  # a clear error for any other text encoder, before any work
+        latent, frame_count = empty_av_latent(width, height, length)
         pictures = [glue.to_uint8(img[0]) for img in (ref_images or {}).values() if img is not None]
         video_names = [n for n, v in (ref_videos or {}).items() if v is not None]
         videos = [_video_frames(ref_videos[n], frame_count) for n in video_names]
@@ -125,13 +131,13 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
             drop = glue.video_drop_default(height, width)
         elif codec_pruning == "priority":
             drop, overrides = float(drop_rate) / 100.0, {"video": {"select": "exact"}}
-        vlm = bool(vlm_drop) and gaze
+        vlm_on = bool(vlm_drop) and gaze
 
         # at most 3 x264 encodes at a time: each one already runs many threads, and 6 at once ran out of memory on an
         # 8 GB Windows machine (the masks do not depend on how many run together)
         pool = ThreadPoolExecutor(max(1, min(3, len(refs))), thread_name_prefix="codecopsd_gaze")
         tg = time.perf_counter()
-        futures = glue.submit_gazes(pool, refs, drop, vlm, overrides) if gaze else []
+        futures = glue.submit_gazes(pool, refs, drop, vlm_on, overrides) if gaze else []
         gaze_end = [0.0]
         for f in futures:
             f.add_done_callback(lambda _: gaze_end.__setitem__(0, max(gaze_end[0], time.perf_counter() - tg)))
@@ -146,7 +152,7 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
                 pixels = pixels[None]
                 ref_items.append({"type": "image", "data": pixels})
                 if vae is not None:
-                    z = vae.encode(pixels)
+                    z = vae_encode.encode(vae, pixels)
                     ref_blocks.append({"kind": "image", "latent_h": x.shape[0] // 16, "latent_w": x.shape[1] // 16,
                                        "latent": z})
                     ref_index.append(i)
@@ -160,10 +166,10 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
                               "timestamps": [j / 2.0 for j in range(len(sample_idx))]})
             if vae is None:
                 continue
-            z = vae.encode(pixels)
+            z = vae_encode.encode(vae, pixels)
             audio_latent, ref_audio_t = (None, 0)
             if soundtrack is not None and audio_vae is not None:
-                audio_latent, ref_audio_t = _encode_ref_audio(audio_vae, soundtrack)
+                audio_latent, ref_audio_t = encode_ref_audio(audio_vae, soundtrack)
             ref_blocks.append({"kind": "video_audio" if ref_audio_t else "video", "latent_t": z.shape[2],
                                "latent_h": x.shape[1] // 16, "latent_w": x.shape[2] // 16,
                                "ref_audio_t": ref_audio_t, "latent": z, "audio_latent": audio_latent})
@@ -181,16 +187,16 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
                 continue
             ref_items.append({"type": "audio"})
             if audio_vae is not None:
-                audio_latent, ref_audio_t = _encode_ref_audio(audio_vae, audio)
+                audio_latent, ref_audio_t = encode_ref_audio(audio_vae, audio)
                 ref_blocks.append({"kind": "audio", "ref_audio_t": ref_audio_t, "audio_latent": audio_latent})
 
-        # VLM encode, with the VLM drop
+        # VLM encode (our copy of ComfyUI's, vlm.py), with the VLM drop
         t3 = time.perf_counter()
         state = {}
-        keep_fn = (lambda grids: glue.vision_block_keeps(refs, [g.vlm_keep for g in gazes], grids)) if vlm else None
-        with patch.vlm_drop(clip, keep_fn, state) if vlm else nullcontext():
-            tokens = clip.tokenize(prompt, minimax_ref_items=ref_items)
-            cond = clip.encode_from_tokens_scheduled(tokens)
+        keep_fn = (lambda grids: glue.vision_block_keeps(refs, [g.vlm_keep for g in gazes], grids)) if vlm_on else None
+        bf16 = vlm_precision != "fp32"
+        tokens = clip.tokenize(prompt, minimax_ref_items=ref_items)
+        cond = vlm.encode(clip, tokens, keep_fn, state, "bf16" if bf16 else "fp32")
         _sync()
         t_vlm = time.perf_counter() - t3
 
@@ -199,11 +205,11 @@ class CodecOPSDRef2VAEncode(io.ComfyNode):
             for blk, i in zip(ref_blocks, ref_index):
                 blk["codecopsd"] = {"keep": gazes[i].keep.reshape(-1).clone(), "text_rows": text_rows}
         kept, total = glue.kept_share([g.keep for g in gazes]) if gaze else (0, 0)
-        summary = {"pruning": codec_pruning, "drop": drop, "vlm_drop": vlm, "kept": kept, "total": total}
+        summary = {"pruning": codec_pruning, "drop": drop, "vlm_drop": vlm_on, "kept": kept, "total": total}
         if ref_blocks:
             cond = node_helpers.conditioning_set_values(cond, {"minimax_refs": ref_blocks, "codecopsd": summary})
-        rec = {"stage": "encode", "pruning": codec_pruning, "drop": drop, "vlm_drop": vlm,
-               "picture_size": picture_size, "video_size": video_size,
+        rec = {"stage": "encode", "pruning": codec_pruning, "drop": drop, "vlm_drop": vlm_on,
+               "picture_size": picture_size, "video_size": video_size, "vlm_precision": "bf16" if bf16 else "fp32",
                "refs": [f"{k}:{'x'.join(map(str, x.shape))}" for k, x in refs],
                "prepare_s": round(t_prep, 4), "gaze_s": round(gaze_end[0], 4), "vae_s": round(t_vae, 4),
                "gaze_wait_s": round(t_wait, 4), "vlm_s": round(t_vlm, 4),

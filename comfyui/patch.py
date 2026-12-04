@@ -1,4 +1,5 @@
-"""CodecOPSD inside ComfyUI's MiniMax-H3 DiT and Qwen3-VL, per model instance, without editing ComfyUI.
+"""CodecOPSD inside ComfyUI's MiniMax-H3 DiT, per model instance, without editing ComfyUI (the VLM side is our own
+copy of ComfyUI's encode, vlm.py).
 
 - `CodecOPSDLoRA`: our ref-row LoRA (a model of its own for ComfyUI's model management, see `RefRowLoRA`). Each of
   the 50 DiT blocks is replaced (patches_replace "dit" / "double_block")
@@ -9,14 +10,11 @@
 - `drop_wrapper`: a DIFFUSION_MODEL wrapper that swaps in a packed layout holding only the kept reference tokens
   (and, with the VLM drop, the kept text rows), every kept row at its original rotary position, and narrows
   `_cond_video_rows` to the same rows for the duration of the call.
-- `vlm_drop`: a context manager that runs ComfyUI's Qwen3-VL language model on the text tokens and the kept vision
-  tokens only (positions, deepstack features and modality tags of the kept rows unchanged).
 """
 
 import inspect
 import os
 import time
-from contextlib import contextmanager
 
 import torch
 import torch.nn.functional as F
@@ -346,105 +344,3 @@ class DropWrapper:
                "tokens": None if layout is None else int(layout.seq_len),
                "tokens_full": None if full is None else int(full.seq_len)}
         glue.log_stage(rec)
-
-
-# ----------------------------------------------------------------------------------------------------------------
-# VLM drop
-
-
-def find_qwen(clip):
-    from comfy.text_encoders.minimax import MiniMaxQwen3VL
-    for m in clip.cond_stage_model.modules():
-        if isinstance(m, MiniMaxQwen3VL):
-            return m
-    raise ValueError("the CLIP input is not ComfyUI's MiniMax-H3 Qwen3-VL text encoder")
-
-
-@contextmanager
-def vlm_drop(clip, keep_fn, state):
-    """While active, the MiniMax Qwen3-VL language model reads the text tokens and only the vision tokens that
-    `keep_fn(block_grids)` keeps (bool over every vision token, in order). `state["text_rows"]` is then the bool
-    keep over every row of the full presentation."""
-    from comfy.text_encoders.minimax import token_tags_from_embeds_info
-    qwen = find_qwen(clip)
-
-    def forward(input_ids, attention_mask=None, embeds=None, num_tokens=None, intermediate_output=None,
-                final_layer_norm_intermediate=True, dtype=None, embeds_info=[], **kwargs):
-        seq = embeds.shape[1]
-        tags = token_tags_from_embeds_info(seq, embeds_info)
-        position_ids, vis, deepstack = qwen.build_image_inputs(embeds, embeds_info)
-        if vis is None:
-            qwen.last_token_tags = tags
-            state["text_rows"] = None
-            return type(qwen).forward(qwen, input_ids, attention_mask=attention_mask, embeds=embeds,
-                                      num_tokens=num_tokens, intermediate_output=intermediate_output,
-                                      final_layer_norm_intermediate=final_layer_norm_intermediate, dtype=dtype,
-                                      embeds_info=embeds_info, **kwargs)
-        images = sorted([e for e in embeds_info if e.get("type") == "image"], key=lambda e: e["index"])
-        grids = []
-        for e in images:
-            g = e["extra"]["grid"]
-            g = g[0] if g.ndim == 2 else g
-            grids.append((int(g[1]), int(g[2])))
-        keep = keep_fn(grids).to(embeds.device)
-        if int(vis.sum()) != keep.numel():
-            raise ValueError(f"{keep.numel()} vision keeps for {int(vis.sum())} vision tokens")
-        rows = torch.ones(seq, dtype=torch.bool, device=embeds.device)
-        rows[vis[0]] = keep
-        state["text_rows"] = rows.cpu()
-        state["vision_kept"], state["vision_total"] = int(keep.sum()), int(keep.numel())
-        qwen.last_token_tags = tags[rows.cpu()]
-        if attention_mask is not None:
-            attention_mask = attention_mask[:, rows]
-        return qwen.model(input_ids, attention_mask=attention_mask, embeds=embeds[:, rows], num_tokens=num_tokens,
-                          intermediate_output=intermediate_output,
-                          final_layer_norm_intermediate=final_layer_norm_intermediate, dtype=dtype,
-                          position_ids=position_ids[..., rows], embeds_info=embeds_info,
-                          visual_pos_masks=vis[:, rows], deepstack_embeds=[d[keep] for d in deepstack], **kwargs)
-
-    qwen.forward = forward
-    try:
-        yield state
-    finally:
-        del qwen.forward
-
-
-@contextmanager
-def vlm_bf16(clip):
-    """While active, this clip's MiniMax Qwen3-VL (language model and vision tower) computes in bfloat16, as MiniMax's
-    own pipeline and the CodecOPSD Space run it. ComfyUI runs LLM text encoders with float32 activations
-    (comfy/sd1_clip.py passes dtype=torch.float32), so the NVFP4 weights are dequantized to float32 and multiplied by
-    float32 GEMMs without tensor cores, and attention runs in float32. Here the language model gets bfloat16 inputs
-    (its layers then cast their weights to bfloat16: tensor-core GEMMs, bfloat16 attention) and its outputs are cast
-    back to float32, so everything after it is unchanged; the vision tower likewise. Only this model instance is
-    patched, and only inside the block (ComfyUI and other nodes keep float32)."""
-    qwen = find_qwen(clip)
-    llm = qwen.model
-    vis = getattr(qwen, "visual", None)
-
-    def to_float(out):
-        if torch.is_tensor(out):
-            return out.float() if out.is_floating_point() else out
-        if isinstance(out, (tuple, list)):
-            return type(out)(to_float(o) for o in out)
-        return out
-
-    def llm_forward(*args, **kwargs):
-        if kwargs.get("embeds") is not None:
-            kwargs["embeds"] = kwargs["embeds"].to(torch.bfloat16)
-        kwargs["dtype"] = torch.bfloat16
-        out = type(llm).forward(llm, *args, **kwargs)
-        return tuple(o.float() if torch.is_tensor(o) and o.is_floating_point() else o for o in out)
-
-    def vis_forward(x, *args, **kwargs):
-        return to_float(type(vis).forward(vis, x.to(torch.bfloat16), *args, **kwargs))
-
-    llm.forward = llm_forward
-    if vis is not None:
-        vis.forward = vis_forward
-    try:
-        yield
-    finally:
-        del llm.forward
-        if vis is not None:
-            del vis.forward
