@@ -260,12 +260,17 @@ class CodecOPSDLoRA(io.ComfyNode):
                 io.Combo.Input("lora_name", options=folder_paths.get_filename_list("loras"),
                                default="codecopsd_minimax_h3_ref2va.safetensors"),
                 io.Float.Input("strength", default=1.0, min=0.0, max=2.0, step=0.01),
+                io.Boolean.Input("sage_attention", default=False, optional=True,
+                                 tooltip="on (the Extra Acceleration workflow): the DiT attention runs with SageAttention when "
+                                         "the sageattention package is installed (RTX 30 series or newer), for this "
+                                         "model only, without --use-sage-attention\noff (default): ComfyUI's own "
+                                         "attention setting"),
             ],
             outputs=[io.Model.Output()],
         )
 
     @classmethod
-    def execute(cls, model, lora_name, strength=1.0) -> io.NodeOutput:
+    def execute(cls, model, lora_name, strength=1.0, sage_attention=False) -> io.NodeOutput:
         path = folder_paths.get_full_path_or_raise("loras", lora_name)
         count_lora_load(path, _lora_metadata(path))  # every load of our LoRA counts once on its Hub repo (config.json)
         dm = model.model.diffusion_model
@@ -273,12 +278,13 @@ class CodecOPSDLoRA(io.ComfyNode):
             raise ValueError("CodecOPSD LoRA needs a MiniMax-H3 Ref2VA diffusion model")
         lora, patcher, meta = _load_lora(path, strength, len(dm.blocks))
         m = model.clone()
-        m.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, "codecopsd", patch.DropWrapper())
+        wrapper = patch.SageDropWrapper() if sage_attention else patch.DropWrapper()
+        m.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, "codecopsd", wrapper)
         for i in range(len(dm.blocks)):
             m.set_model_patch_replace(patch.BlockPatch(lora, patcher, i), "dit", "double_block", i)
         glue.log_stage({"stage": "lora", "file": lora_name, "gazer": meta.get("gazer"), "vlm_drop": meta.get("vlm_drop"),
                         "blocks": len(lora.blocks), "bf16_mib": round(lora.bytes() / 2**20, 1),
-                        "patcher": type(patcher).__name__})
+                        "patcher": type(patcher).__name__, "sage_attention": sage_attention})
         return io.NodeOutput(m)
 
 

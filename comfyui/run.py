@@ -14,6 +14,9 @@ or newer runs it, on the same machine as ComfyUI or not.
         --reference $I/anime_karate_picture_2.jpg --reference $I/anime_karate_video_1.mp4 --width 832 --height 480 \\
         --frames 124 --seed 2026 --steps 6 --out anime_karate_long_prompt.mp4 --url http://127.0.0.1:8188
 
+    python run.py --extra-acceleration --prompt $I/anime_karate_prompt.txt --reference $I/anime_karate_picture_1.jpg \\
+        --reference $I/anime_karate_picture_2.jpg --reference $I/anime_karate_video_1.mp4 --out anime_karate_extra.mp4
+
 References keep their order: pictures go to Load Image nodes, videos to Load Video nodes, each kind in the order given.
 """
 
@@ -30,8 +33,10 @@ import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TEMPLATES = {6: "ref2va_flex6.json", 4: "ref2va_turbo4.json"}  # --steps -> api_workflows/ template
-STEP_NAMES = {6: "Pika-H3-Flex, 6 steps", 4: "Pika-H3-Flex Turbo, 4 steps"}
+TEMPLATES = {6: "ref2va_flex6.json", 4: "ref2va_turbo4.json",  # --steps -> api_workflows/ template
+             "extra_acceleration": "ref2va_extra_acceleration.json"}  # --extra-acceleration
+STEP_NAMES = {6: "Pika-H3-Flex, 6 steps", 4: "Pika-H3-Flex Turbo, 4 steps",
+              "extra_acceleration": "Extra Acceleration: TAEH3 reference encode, pi-H3 4 steps, SageAttention, Sol-H3-VAE decode"}
 PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 VIDEOS = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".gif"}
 MAX_PICTURES, MAX_VIDEOS = 9, 3  # the encode node's sockets
@@ -41,15 +46,19 @@ REF_PREFIXES = ("ref_images.", "ref_videos.", "ref_video_audios.", "ref_audios."
 MODEL_INPUTS = {("UNETLoader", "unet_name"): "diffusion_models", ("CLIPLoader", "clip_name"): "text_encoders",
                 ("VAELoader", "vae_name"): "vae", ("LoraLoaderModelOnly", "lora_name"): "loras",
                 ("CodecOPSDLoRA", "lora_name"): "loras"}
+APPROX_VAES = ("taeh3",)  # Load VAE lists these from models/vae_approx (ComfyUI nodes.py VAELoader.video_taes)
 HF = "https://huggingface.co"
 SOURCES = {
     "minimax_h3_ref2va_pruned_int8_convrot.safetensors": f"{HF}/Comfy-Org/MiniMax-H3 (diffusion_models/)",
     "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors": f"{HF}/Comfy-Org/MiniMax-H3 (text_encoders/)",
     "minimax_h3_video_vae_fp16.safetensors": f"{HF}/Comfy-Org/MiniMax-H3 (vae/)",
+    "minimax_h3_sol_vae_fp16.safetensors": f"{HF}/Comfy-Org/MiniMax-H3 (vae/)",
+    "taeh3.safetensors": "https://github.com/madebyollin/taehv (safetensors/)",
     "minimax_h3_audio_vae_fp32.safetensors": f"{HF}/Comfy-Org/MiniMax-H3 (vae/)",
     "pika_h3_flex_ref2va_comfy_bf16.safetensors": f"{HF}/Pika-Labs/Pika-H3-Flex (comfy/loras/)",
     "pika_h3_flex_turbo_4step_ref2va.safetensors": f"{HF}/Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
     "codecopsd_minimax_h3_ref2va.safetensors": f"{HF}/HikariDawn/CodecOPSD-H3-Ref2VA",
+    "minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors": f"{HF}/Kijai/MiniMax-H3_comfy (loras/pi-H3/)",
 }
 
 
@@ -150,12 +159,14 @@ def check_server(server, graph):
     for node in graph.values():
         for (cls, key), folder in MODEL_INPUTS.items():
             if node["class_type"] == cls and key in node["inputs"]:
+                name = node["inputs"][key]
+                if cls == "VAELoader" and name.startswith(APPROX_VAES):
+                    folder = "vae_approx"
                 if folder not in listed:
                     try:
                         listed[folder] = set(server.json(f"/models/{folder}"))
                     except urllib.error.HTTPError:
                         listed[folder] = None  # an old server without /models: the queue check reports it
-                name = node["inputs"][key]
                 if listed[folder] is not None and name not in listed[folder]:
                     missing.append(f"  ComfyUI/models/{folder}/{name}    from {SOURCES.get(name, '?')}")
     if missing:
@@ -229,20 +240,24 @@ def main():
     p.add_argument("--frames", type=int, default=124, help="frames at 24 fps, 17k + 5 (124 = 5.2 s)")
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--steps", type=int, default=6, help=f"6: {STEP_NAMES[6]} (default); 4: {STEP_NAMES[4]}")
+    p.add_argument("--extra-acceleration", action="store_true",
+                   help="the Extra Acceleration workflow: TAEH3 reference encode, pi-H3 4-step DiT with SageAttention (when "
+                        "installed) and Sol-H3-VAE decode; --steps is not used")
     p.add_argument("--out", default="result.mp4", help="where the video is written")
     p.add_argument("--url", default="http://127.0.0.1:8188", help="the ComfyUI server")
     p.add_argument("--timeout", type=float, default=3600, help="seconds to wait for the result")
     args = p.parse_args()
     try:
         pictures, videos = check_args(args)
-        template = json.loads((HERE / "api_workflows" / TEMPLATES[args.steps]).read_text())
+        key = "extra_acceleration" if args.extra_acceleration else args.steps
+        template = json.loads((HERE / "api_workflows" / TEMPLATES[key]).read_text())
         server = Server(args.url)
         check_server(server, template)
         prompt = read_prompt(args.prompt)
         names_p = [server.upload(x) for x in pictures]
         names_v = [server.upload(x) for x in videos]
         graph = build_graph(template, prompt, names_p, names_v, args)
-        print(f"[run] {STEP_NAMES[args.steps]}, {args.width} x {args.height}, {args.frames} frames, seed {args.seed}, "
+        print(f"[run] {STEP_NAMES[key]}, {args.width} x {args.height}, {args.frames} frames, seed {args.seed}, "
               f"{len(pictures)} pictures + {len(videos)} videos", flush=True)
         prompt_id = queue(server, graph)
         entry, waited = wait(server, prompt_id, args.timeout)

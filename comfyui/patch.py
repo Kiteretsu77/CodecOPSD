@@ -10,9 +10,13 @@ copy of ComfyUI's encode, vlm.py).
 - `drop_wrapper`: a DIFFUSION_MODEL wrapper that swaps in a packed layout holding only the kept reference tokens
   (and, with the VLM drop, the kept text rows), every kept row at its original rotary position, and narrows
   `_cond_video_rows` to the same rows for the duration of the call.
+- `SageDropWrapper`: the same wrapper for the Extra Acceleration workflow; during the call the DiT attention runs through
+  ComfyUI's own SageAttention function when the sageattention package works on this GPU. The standard workflows keep
+  `DropWrapper` as it is, so their results do not change.
 """
 
 import inspect
+import logging
 import os
 import time
 
@@ -226,6 +230,48 @@ class BlockPatch:
 
 
 # ----------------------------------------------------------------------------------------------------------------
+# SageAttention for the DiT
+
+
+def _sage_override(func, *args, **kwargs):
+    """`optimized_attention_override` of ComfyUI's attention wrapper (wrap_attn): every attention call of the DiT goes
+    to ComfyUI's own SageAttention function, the one `--use-sage-attention` selects for all models."""
+    return comfy_attention.attention_sage(*args, **kwargs)
+
+
+_SAGE_STATE = {}  # device -> (use our override, what the DiT attention runs), decided once per device
+
+
+def sage_state(device):
+    """(override, label): whether our override sends the DiT attention to SageAttention on `device`, and a label of
+    what runs. Yes when the sageattention package imports (ComfyUI then registers it), ComfyUI's own attention is its
+    default PyTorch attention (an attention flag of the user is kept; with --use-sage-attention SageAttention already
+    runs), the GPU is Ampere (RTX 30 series) or newer, and one small test call returns finite values. Logged once."""
+    key = str(device)
+    if key in _SAGE_STATE:
+        return _SAGE_STATE[key]
+    if comfy_attention.optimized_attention is getattr(comfy_attention, "attention_sage", None):
+        state = (False, "SageAttention (ComfyUI started with --use-sage-attention)")
+    elif not getattr(comfy_attention, "SAGE_ATTENTION_IS_AVAILABLE", False):
+        state = (False, "ComfyUI's attention (the sageattention package is not installed)")
+    elif comfy_attention.optimized_attention is not getattr(comfy_attention, "attention_pytorch", None):
+        state = (False, "ComfyUI's attention (ComfyUI was started with another attention option, kept)")
+    elif device.type != "cuda" or torch.cuda.get_device_capability(device) < (8, 0):
+        state = (False, "ComfyUI's attention (SageAttention needs an RTX 30 series GPU or newer)")
+    else:
+        try:
+            from sageattention import sageattn
+            q = torch.randn(1, 2, 256, 128, device=device, dtype=torch.bfloat16)
+            ok = bool(torch.isfinite(sageattn(q, q, q, tensor_layout="HND", is_causal=False)).all())
+            state = (True, "SageAttention") if ok else (False, "ComfyUI's attention (SageAttention test: not finite)")
+        except Exception as e:  # noqa: BLE001
+            state = (False, f"ComfyUI's attention (SageAttention test failed: {e!r})")
+    _SAGE_STATE[key] = state
+    logging.info(f"[CodecOPSD] DiT attention on {device}: {state[1]}")
+    return state
+
+
+# ----------------------------------------------------------------------------------------------------------------
 # token drop
 
 
@@ -344,3 +390,19 @@ class DropWrapper:
                "tokens": None if layout is None else int(layout.seq_len),
                "tokens_full": None if full is None else int(full.seq_len)}
         glue.log_stage(rec)
+
+
+class SageDropWrapper(DropWrapper):
+    """DropWrapper of the Extra Acceleration workflow: during the call, every DiT attention goes to ComfyUI's SageAttention
+    function when it works on this GPU (`sage_state`); an attention override already set by another node is kept."""
+
+    def __call__(self, executor, x, timestep, context, transformer_options, minimax_payload=None, **kwargs):
+        sage = "optimized_attention_override" not in transformer_options and sage_state(x[0].device)[0]
+        if sage:
+            transformer_options["optimized_attention_override"] = _sage_override
+        try:
+            return super().__call__(executor, x, timestep, context, transformer_options,
+                                    minimax_payload=minimax_payload, **kwargs)
+        finally:
+            if sage:
+                del transformer_options["optimized_attention_override"]

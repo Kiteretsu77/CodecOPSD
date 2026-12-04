@@ -26,6 +26,8 @@ this repo takes no pull requests.
   frames read as in our training.
 - **2026-12-02**: [Windows support](#install).
 - **2026-12-03**: Faster VLM: our encode node runs the VLM in bfloat16, as MiniMax does, instead of ComfyUI's float32, which speed up the inference.
+- **2026-12-04**: [Extra Acceleration](#extra-accelerated-version), started with one flag: faster reference encode, DiT,
+  attention and decode.
 
 ## Two modules
 
@@ -68,7 +70,7 @@ The rest of the graph is ComfyUI's own.
 
 ## Built on
 
-Most of this folder is not new. The two workflows are ComfyUI's template
+Most of this folder is not new. The standard workflows are ComfyUI's template
 [Pika H3 Flex: Reference to Video](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_pika_h3_flex_ref2va.json)
 with our two nodes swapped in; the 4-step one takes its sampler settings from
 [this RTX 5090 post](https://ai-muninn.com/en/blog/pika-h3-flex-rtx5090-whitebox-orbit). Our encode node starts from
@@ -83,12 +85,12 @@ ComfyUI's own node it encodes on one GPU. All models but our LoRA come from Comf
 | | |
 |---|---|
 | OS | Linux x86_64 (an aarch64 wheel exists, untested here), glibc 2.28 or newer; Windows x86_64 (tested end to end with portable ComfyUI on an RTX 5070 Ti Laptop GPU, 12 GB); macOS: not supported yet |
-| ComfyUI | v0.37.0 and v0.47.0 tested |
+| ComfyUI | v0.37.0 and v0.47.0 tested; [Extra Acceleration](#extra-accelerated-version) needs v0.44.0 or newer |
 | Python | 3.10 or newer (tested 3.12) |
 | PyTorch | the one of your ComfyUI, no pin (tested 2.11.0 with CUDA 13.0 and 2.15.0 with CUDA 13.2) |
 | GPU | NVIDIA consumer GPUs, RTX 30 / 40 / 50 series, 12-32 GB GPU memory |
 | CPU memory | 32 GB minimum (less may also work; we have not fully tested it) |
-| Disk | 47 GB of models (51 GB with the 4-step LoRA) |
+| Disk | 47 GB of models (51 GB with the 4-step LoRA); 4.2 GB more for Extra Acceleration |
 
 ## Install
 
@@ -120,6 +122,14 @@ Disk space: 47 GB for the six files below, 51 GB with the optional 4-step LoRA.
 | codecopsd_minimax_h3_ref2va.safetensors | 2.6 GB | models/loras | [HikariDawn/CodecOPSD-H3-Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/main/codecopsd_minimax_h3_ref2va.safetensors) |
 | pika_h3_flex_turbo_4step_ref2va.safetensors (optional, 4 steps) | 3.9 GB | models/loras | [Pika-Labs/Pika-H3-Flex-Turbo-LoRA](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/blob/main/pika_h3_flex_turbo_4step_ref2va.safetensors) |
 
+**For Extra Acceleration** ([below](#extra-accelerated-version)), three more files, 4.2 GB:
+
+| file | size | ComfyUI folder | source | used for |
+|---|---|---|---|---|
+| taeh3.safetensors | 23 MB | models/vae_approx | [madebyollin/taehv](https://github.com/madebyollin/taehv/blob/main/safetensors/taeh3.safetensors) | reference encode |
+| minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors | 0.6 GB | models/loras | [Kijai/MiniMax-H3_comfy](https://huggingface.co/Kijai/MiniMax-H3_comfy/blob/main/loras/pi-H3/minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors) | DiT, 4 steps |
+| minimax_h3_sol_vae_fp16.safetensors | 3.6 GB | models/vae | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_sol_vae_fp16.safetensors) | decode |
+
 Each load of our LoRA is counted on its Hugging Face repo.
 
 <details>
@@ -135,6 +145,12 @@ curl -L -o loras/pika_h3_flex_ref2va_comfy_bf16.safetensors \
   https://huggingface.co/Pika-Labs/Pika-H3-Flex/resolve/main/comfy/loras/pika_h3_flex_ref2va_comfy_bf16.safetensors
 # only for 4 steps
 hf download Pika-Labs/Pika-H3-Flex-Turbo-LoRA pika_h3_flex_turbo_4step_ref2va.safetensors --local-dir loras
+# only for Extra Acceleration
+mkdir -p vae_approx && curl -L -o vae_approx/taeh3.safetensors \
+  https://github.com/madebyollin/taehv/raw/main/safetensors/taeh3.safetensors
+curl -L -o loras/minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors \
+  https://huggingface.co/Kijai/MiniMax-H3_comfy/resolve/main/loras/pi-H3/minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors
+hf download Comfy-Org/MiniMax-H3 vae/minimax_h3_sol_vae_fp16.safetensors --local-dir .
 ```
 
 Windows portable ComfyUI: its `hf` command does not run (its `hf.exe` points to the Python of the machine that built
@@ -144,6 +160,8 @@ PowerShell with `curl.exe -L -o <file> <link>` (`curl` alone is `Invoke-WebReque
 </details>
 
 ## Run
+
+### Standard version
 
 **ComfyUI page:** copy the example references into ComfyUI's input folder, restart ComfyUI, then open Templates >
 ComfyUI-CodecOPSD > `CodecOPSD_anime_karate_flex6` and press Run.
@@ -166,6 +184,36 @@ python run.py --prompt "The girl of <Picture 1> does the karate moves of <Video 
   `assets/example_inputs/anime_karate_prompt.txt` of the template. Our results are in `assets/example_outputs/`.
 - Defaults: 832 x 480, 124 frames (5.2 s), 6 steps. `--steps 4` uses the 4-step LoRA; `--url` if ComfyUI is not at
   `http://127.0.0.1:8188`.
+
+### Extra Accelerated Version
+
+On top of the standard version, Extra Acceleration also speeds up the other heavy parts of the graph. On our GPUs
+(RTX 5080, RTX 4000 Ada, RTX 3090, RTX PRO 6000), it runs about 1.6x to 2.5x faster end to end than the standard
+version. Our two nodes and codec pruning stay the same; four parts change (times on an RTX PRO 6000):
+
+1. Reference encode: [TAEH3](https://github.com/madebyollin/taehv) instead of the H3 video VAE encoder, about 10x faster.
+2. DiT: the 4-step LoRA of [pi-H3](https://huggingface.co/Lakonik/pi-H3) (file by
+   [Kijai](https://huggingface.co/Kijai/MiniMax-H3_comfy)), 4 steps instead of 6.
+3. Attention: SageAttention in the DiT, about 1.4x faster per step (RTX 30 series or newer, `sageattention` installed).
+4. Decode: [Sol-H3-VAE](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_sol_vae_fp16.safetensors)
+   instead of the H3 video VAE decoder, about 3.5x faster.
+
+Why these four: from running our [Hugging Face Space](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA),
+we found that these parts can be swapped for faster modules with almost no drop in quality, so we recommend them and
+list them here.
+
+It needs ComfyUI v0.44.0 or newer and the three files for Extra Acceleration in [Models](#models).
+
+**ComfyUI page:** with the example references copied as above, open Templates > ComfyUI-CodecOPSD >
+`CodecOPSD_anime_karate_extra_acceleration` and press Run.
+
+**Command line:** add `--extra-acceleration`; it fills and runs the same graph.
+
+```bash
+python run.py --extra-acceleration --prompt "The girl of <Picture 1> does the karate moves of <Video 1> in the training hall of <Picture 2>." \
+  --reference assets/example_inputs/anime_karate_picture_1.jpg --reference assets/example_inputs/anime_karate_picture_2.jpg \
+  --reference assets/example_inputs/anime_karate_video_1.mp4 --out anime_karate_extra.mp4
+```
 
 ## Your own graph
 
@@ -235,7 +283,8 @@ Laptop, Windows: RTX 5070 Ti Laptop GPU, 12 GB (about 1.5x slower than the deskt
 ## Notes
 
 - The codec reader is built for Linux and Windows (x86_64); macOS is not supported yet.
-- SageAttention is optional and faster: `python -m pip install sageattention`, then start ComfyUI with
+- SageAttention is optional and faster: `python -m pip install sageattention`. The
+  [Extra Acceleration](#extra-accelerated-version) then uses it by itself; for the standard version, start ComfyUI with
   `--use-sage-attention` (tested on the RTX 5090).
 - Other packs that patch the same H3 blocks or attention may conflict.
 - One video per Run.
