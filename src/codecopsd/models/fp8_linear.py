@@ -32,10 +32,6 @@ Both FP8 folders are read as views of read-only file mappings (`codecopsd.offloa
 copy in process memory, and the pinned offload can page-lock them in place or leave them in the page cache.
 """
 
-# TODO (RTX PRO 6000 / RTX 5090): FastVideo runs MiniMax-H3 on these GPUs with NVFP4 weights for the DiT, the text
-# encoder, and the VAE decoder by default. Measure speed, GPU memory, and quality against bf16 on an RTX PRO 6000 before
-# adopting any of them.
-
 import json
 from pathlib import Path
 

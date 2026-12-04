@@ -33,9 +33,6 @@ from .stats import CONTEXT_GIB, PAGE_ROWS, finish_stats
 from .views import draw_references, read_references
 
 
-# TODO: Be careful to check whether the teacher (Run: Teacher, every reference token) fits in the 96 GB of an RTX PRO
-# 6000, our main target GPU, for every sample we choose. If it runs out of memory there, record the teacher as OOM for
-# that sample.
 def run_one(name, who, report, call, steps_key):
     """One model's run of a request, alone on the GPU (other requests may run between the Student and the Teacher).
     Returns dict(result, denoise, total, calls, refs, drop)."""

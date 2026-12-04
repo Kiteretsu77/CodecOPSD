@@ -33,9 +33,6 @@ from ..load import RESIDENT_GB, build_pipeline, place, vlm_notice, vlm_source
 from ..utils import drop_line, memory_line, save_masks, track_drop
 
 
-# TODO: Be careful to check whether the teacher (`--mode baseline`: no LoRA, every reference token) fits in the 96 GB of
-# an RTX PRO 6000, our main target GPU, for every sample we choose. If it runs out of memory there, record the teacher
-# as OOM for that sample.
 MODES = {
     "baseline": dict(text_encoder="bf16"),
     "compress": dict(text_encoder="fp8"),

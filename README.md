@@ -129,7 +129,6 @@ on its own rollouts from the teacher, which sees every condition token:
 - **2026-11-30**: Fully optimized MiniMax-H3 Ref2VA for edge GPUs (12 to 32 GB): see [Consumer GPUs](#consumer_gpus).
 - **2026-12-02**: CodecOPSD in ComfyUI on its native MiniMax-H3 Ref2VA, with example workflows: see [ComfyUI](#comfyui).
 - **2026-12-03**: Windows tested (RTX 5070 Ti Laptop): 2.25x faster at the same resolution, 3.4x vs. ComfyUI's standard workflow.
-- [x] [ComfyUI version](#comfyui)
 - [ ] Check the training code
 - [ ] Extend to Cosmos 3 Nano
 - [ ] Extend to Qwen-Image 2.1
@@ -481,7 +480,7 @@ Sample training code for 4 GPUs, for MiniMax-H3-Image and MiniMax-H3 Ref2VA: [do
 ## <a name="license"></a> License and Citation 📜
 
 The CodecOPSD code is free for research: anyone, companies included, may use, modify and share it for research and
-publish papers and results built on it. Commercial use needs a license from us: please contact TODO. Full terms:
+publish papers and results built on it. Commercial use needs a license from us: please [contact us](#contact). Full terms:
 [LICENSE](LICENSE).
 
 The models keep their own licenses: MiniMax-H3, MiniMax-H3-Image, and the weights built on them (the CodecOPSD LoRAs,
@@ -511,3 +510,9 @@ We thank MiniMax for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) a
 Comfy-Org for the [INT8 MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3), and Video Rebirth for
 [HyperFlow H3 Flash](https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash). Our code builds on
 [diffusers](https://github.com/huggingface/diffusers), and codec pruning uses FFmpeg and x264.
+
+
+## <a name="contact"></a> Contact 📬
+
+Please feel free to email Boyang Wang at [hikaridawn412316@gmail.com](mailto:hikaridawn412316@gmail.com). We really
+hope CodecOPSD is useful to others, and we enjoy using it ourselves every day.

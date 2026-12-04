@@ -12,7 +12,7 @@ section 3.
 
 2. Commercial use. Any commercial use of the Software or of works derived from it, such as use in or for a product
    or a service, or any other use meant for commercial advantage or monetary compensation, needs a separate license
-   from the authors. Contact: TODO (email for commercial licensing).
+   from the authors. Contact: Boyang Wang, hikaridawn412316@gmail.com.
 
 3. Third-party parts keep their own licenses:
    - src/codecopsd/models/transformers/hyperflow_flash/: the model code of HyperFlow H3 Flash (Video Rebirth), under

@@ -407,3 +407,44 @@ def vlm_drop(clip, keep_fn, state):
         yield state
     finally:
         del qwen.forward
+
+
+@contextmanager
+def vlm_bf16(clip):
+    """While active, this clip's MiniMax Qwen3-VL (language model and vision tower) computes in bfloat16, as MiniMax's
+    own pipeline and the CodecOPSD Space run it. ComfyUI runs LLM text encoders with float32 activations
+    (comfy/sd1_clip.py passes dtype=torch.float32), so the NVFP4 weights are dequantized to float32 and multiplied by
+    float32 GEMMs without tensor cores, and attention runs in float32. Here the language model gets bfloat16 inputs
+    (its layers then cast their weights to bfloat16: tensor-core GEMMs, bfloat16 attention) and its outputs are cast
+    back to float32, so everything after it is unchanged; the vision tower likewise. Only this model instance is
+    patched, and only inside the block (ComfyUI and other nodes keep float32)."""
+    qwen = find_qwen(clip)
+    llm = qwen.model
+    vis = getattr(qwen, "visual", None)
+
+    def to_float(out):
+        if torch.is_tensor(out):
+            return out.float() if out.is_floating_point() else out
+        if isinstance(out, (tuple, list)):
+            return type(out)(to_float(o) for o in out)
+        return out
+
+    def llm_forward(*args, **kwargs):
+        if kwargs.get("embeds") is not None:
+            kwargs["embeds"] = kwargs["embeds"].to(torch.bfloat16)
+        kwargs["dtype"] = torch.bfloat16
+        out = type(llm).forward(llm, *args, **kwargs)
+        return tuple(o.float() if torch.is_tensor(o) and o.is_floating_point() else o for o in out)
+
+    def vis_forward(x, *args, **kwargs):
+        return to_float(type(vis).forward(vis, x.to(torch.bfloat16), *args, **kwargs))
+
+    llm.forward = llm_forward
+    if vis is not None:
+        vis.forward = vis_forward
+    try:
+        yield
+    finally:
+        del llm.forward
+        if vis is not None:
+            del vis.forward

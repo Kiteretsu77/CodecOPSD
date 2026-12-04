@@ -19,8 +19,6 @@ PATH_FLAGS = {"--prompt-file", "--image", "--reference"}
 EXAMPLE_NAMES = {"deep_sea": "Deep sea: 3 pictures + 3 videos"}  # labels of examples without one in their example.json
 
 
-# TODO: Be careful to check, when choosing a bundled example, whether its teacher fits in the 96 GB of an RTX PRO 6000,
-# our main target GPU. If it runs out of memory there, record the teacher as OOM for that example.
 def example_folder(name):
     """The folder of assets/examples/ that holds the examples of `name`: the extreme page reuses the video examples."""
     return EXAMPLES_OF.get(name, name)
