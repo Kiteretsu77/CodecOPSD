@@ -27,8 +27,7 @@ INT8 layer; "merged" reads INT8 codes with Pika in them, built once on this mach
 The models are downloaded on first use (`ensure`, `codecopsd.download`): for pi-H3 the Comfy-Org file, pi-H3's adapter
 (503 MB) and the 58 tensors of the pruned FL2VA model its adapter is a difference to (80 MB, read in part from
 `multimodalart/MiniMax-H3-Pruned` with HTTP range requests); for Pika the Comfy-Org file and Pika H3 Flex; for Flash
-its folder. They are base models, not ours, so they are not counted; the CodecOPSD LoRA is counted at every load as on
-every path.
+its folder.
 """
 
 import zipfile
@@ -212,7 +211,7 @@ def build_pipeline(dit, folder, lora=None, lora_weight_name=None, text_encoder="
     `folder` without its transformer; the VAE parts of `vae_parts`; the transformer: for "pih3" / "pika" the Comfy-Org
     INT8 DiT (`comfy`) with pi-H3's adapter, or with Pika H3 Flex `pika_mode` (`merged`: the merged file); for
     "flash" HyperFlow H3 Flash (`flash`: its folder); then the CodecOPSD LoRA `lora` when given (a .safetensors file,
-    or a Hub repo id with `lora_weight_name`; counted at every load, `load_condition_lora`). `fused`: the INT8
+    or a Hub repo id with `lora_weight_name`, `load_condition_lora`). `fused`: the INT8
     transformer's blocks run the fused Triton kernels (models/fused_block.py, every kernel checked bit-identical to
     eager PyTorch on the GPU before use; `--fused off`: eager PyTorch). `text_encoder`: a key of
     `inference.load.TEXT_ENCODERS`; `text_encoder_path`: an FP8 VLM folder. Prints one line naming the DiT and one

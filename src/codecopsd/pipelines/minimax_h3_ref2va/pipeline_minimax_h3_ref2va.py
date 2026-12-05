@@ -41,7 +41,6 @@ from diffusers.modular_pipelines.minimax_h3.references import MiniMaxH3ImageRefe
 from diffusers.pipelines.pipeline_utils import DiffusionPipeline
 from diffusers.utils.torch_utils import randn_tensor
 from diffusers.video_processor import VideoProcessor
-from huggingface_hub import hf_hub_download
 from PIL import Image, ImageOps
 from safetensors import safe_open
 from safetensors.torch import load_file
@@ -51,7 +50,7 @@ from transformers import (
 
 from ...codec_pruning import MINIMAX_H3, submit_prune
 from ...configs import load
-from ...download import count_lora_load
+from ...download import lora_from_hub
 from ...models import MiniMaxH3CodecOPSDTransformer3DModel, text_encoder_to_fp8
 from ...models.fp8_linear import load_fp8_text_encoder
 from ...offload import offload_all, pinned_model_offload
@@ -294,15 +293,12 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
 
     def load_condition_lora(self, path_or_repo_id, weight_name=None):
         """Load a CodecOPSD student LoRA (local .safetensors or `weight_name` in a Hub repo): tensors
-        `transformer_blocks.{i}.{module}.lora_{A,B}.weight`, metadata `lora_alpha` and `gazer` ("codec"). Every load
-        of one of our LoRAs counts once in its repository's Hugging Face download statistics: a local file through
-        `codecopsd.download.count_lora_load`, a Hub repository through the request for its .safetensors file (a HEAD
-        when it is cached), which the Hub counts."""
+        `transformer_blocks.{i}.{module}.lora_{A,B}.weight`, metadata `lora_alpha` and `gazer` ("codec"). A Hub
+        repository is fetched once per process (`codecopsd.download.lora_from_hub`)."""
         if os.path.isfile(path_or_repo_id):
             path = path_or_repo_id
-            count_lora_load(path)
         else:
-            path = hf_hub_download(path_or_repo_id, weight_name)
+            path = lora_from_hub(path_or_repo_id, weight_name)
         with safe_open(path, framework="pt") as f:
             self.condition_lora_metadata = f.metadata()
         self.transformer.load_condition_lora(load_file(path), float(self.condition_lora_metadata["lora_alpha"]))

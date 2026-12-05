@@ -11,13 +11,15 @@ copy of ComfyUI's encode, vlm.py).
   (and, with the VLM drop, the kept text rows), every kept row at its original rotary position, and narrows
   `_cond_video_rows` to the same rows for the duration of the call.
 - `SageDropWrapper`: the same wrapper for the Extra Acceleration workflow; during the call the DiT attention runs through
-  ComfyUI's own SageAttention function when the sageattention package works on this GPU. The standard workflows keep
+  ComfyUI's own SageAttention function when the sageattention package works on this GPU (with ComfyUI's Model Sparse
+  Attention node before our LoRA node, as in that workflow, SageAttention runs its dense calls). The standard workflows keep
   `DropWrapper` as it is, so their results do not change.
 """
 
 import inspect
 import logging
 import os
+import re
 import time
 
 import torch
@@ -392,17 +394,45 @@ class DropWrapper:
         glue.log_stage(rec)
 
 
+_SPARSE_LOGGED = []
+
+
+def _sparse_with_sage(sparse_override):
+    """ComfyUI's Model Sparse Attention override with SageAttention as its dense attention: the calls it keeps dense
+    (dense blocks, short sequences, a GPU without its kernel) run SageAttention instead of PyTorch attention."""
+    if not _SPARSE_LOGGED:
+        _SPARSE_LOGGED.append(True)
+        logging.info("[CodecOPSD] DiT attention: Model Sparse Attention, SageAttention for its dense calls")
+
+    def override(func, *args, **kwargs):
+        return sparse_override(comfy_attention.attention_sage, *args, **kwargs)
+    return override
+
+
+def _is_sparse_override(fn):
+    """The attention override of ComfyUI's Model Sparse Attention node (comfy_extras/nodes_sparse_attention.py; ComfyUI
+    names that module by its file path without the extension)."""
+    module = re.split(r"[\\/.]", str(getattr(fn, "__module__", "")))[-1]
+    return module == "nodes_sparse_attention" and getattr(fn, "__qualname__", "").startswith("make_attention_override.")
+
+
 class SageDropWrapper(DropWrapper):
     """DropWrapper of the Extra Acceleration workflow: during the call, every DiT attention goes to ComfyUI's SageAttention
-    function when it works on this GPU (`sage_state`); an attention override already set by another node is kept."""
+    function when it works on this GPU (`sage_state`). With ComfyUI's Model Sparse Attention before our LoRA node, the
+    sparse attention stays and SageAttention becomes its dense attention; any other attention override is kept as is."""
 
     def __call__(self, executor, x, timestep, context, transformer_options, minimax_payload=None, **kwargs):
-        sage = "optimized_attention_override" not in transformer_options and sage_state(x[0].device)[0]
+        previous = transformer_options.get("optimized_attention_override")
+        sage = (previous is None or _is_sparse_override(previous)) and sage_state(x[0].device)[0]
         if sage:
-            transformer_options["optimized_attention_override"] = _sage_override
+            transformer_options["optimized_attention_override"] = (
+                _sage_override if previous is None else _sparse_with_sage(previous))
         try:
             return super().__call__(executor, x, timestep, context, transformer_options,
                                     minimax_payload=minimax_payload, **kwargs)
         finally:
             if sage:
-                del transformer_options["optimized_attention_override"]
+                if previous is None:
+                    del transformer_options["optimized_attention_override"]
+                else:
+                    transformer_options["optimized_attention_override"] = previous

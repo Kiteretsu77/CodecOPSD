@@ -179,6 +179,23 @@ def intro_html():
             + f'<p class="star-line">⭐ <b>If you like CodecOPSD, please help ⭐⭐star⭐⭐ the {repo}. Thanks!</b> 🤗</p>'
             + f'<div class="hdr-demos"><span class="hdr-demos-label">Demos:</span>{"".join(demos)}</div></div>')
 
+# The last lines of a page: the speed-up of its examples (the mean "x faster" of the examples it shows: the Original's
+# denoising seconds over CodecOPSD's, from each example's stored meta.json, RTX PRO 6000) and the disclaimer
+SPEED_LINE = {
+    "minimax_h3_ref2va": ("CodecOPSD denoises about 2.1x faster than the original model (mean of the examples, "
+                          "measured on our RTX PRO 6000)."),  # 36 examples: median 1.9x, 1.4x to 4.7x
+    "minimax_h3_image": ("CodecOPSD denoises about 2.0x faster than the original model (mean of the examples, "
+                         "measured on our RTX PRO 6000)."),  # 46 examples: median 1.8x, 1.1x to 3.8x
+}
+DISCLAIMER = ("Disclaimer: This demo is for research purposes only. Users are solely responsible for the content they "
+              "generate and its use.")
+
+
+def bottom_lines(model):
+    """The speed-up line of the page's examples (when known for `model`) and the disclaimer."""
+    speed = SPEED_LINE.get(model)
+    gr.HTML((f'<p class="fine-print">{speed}</p>' if speed else "") + f'<p class="fine-print">{DISCLAIMER}</p>')
+
 
 def video_page(demo):
     """The video page (`state.VIDEO`): references, prompt, Run (Student / Teacher), Generate / Stop, Settings, the
@@ -266,6 +283,7 @@ def video_page(demo):
     examples_gallery(demo, state.VIDEO, [prompt, files, size, frames, *codec, seed, audio], outputs, last, run_event)
     if state.EXTREME is not None and state.EXTREME.examples_note():  # where the examples' times and videos come from
         gr.Markdown(state.EXTREME.examples_note(), elem_classes="codec-note")
+    bottom_lines(state.VIDEO)
 
 
 def image_page(demo):
@@ -329,6 +347,7 @@ def image_page(demo):
                           outputs + [last], student, released)
     stop.click(stopped, last, [student, released, info, last], cancels=run_event, show_progress="hidden")
     examples_gallery(demo, "minimax_h3_image", [prompt, files, size, *codec, seed], outputs, last, run_event)
+    bottom_lines("minimax_h3_image")
 
 
 def build():

@@ -103,7 +103,7 @@ def main(page):
         state.PAGE = page = extreme.configure(args, page, state)
     # First launch: the FP8 VLM (already converted, so the 66 GB bf16 one is neither downloaded nor read into CPU
     # memory; codecopsd.download.ensure_vlm_fp8), the models, the CodecOPSD LoRA (from its Hugging Face repository,
-    # codecopsd.download.LORA_REPOS; every load is counted there), then the example media and the stored example
+    # codecopsd.download.LORA_REPOS), then the example media and the stored example
     # results (the example archive of that repository, out of git), unpacked into assets/examples/ before the demo
     # starts.
     if not args.no_download:

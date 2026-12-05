@@ -28,7 +28,6 @@ from . import patch
 from . import vae_encode
 from . import vlm
 from .h3_helpers import FPS, empty_av_latent, encode_ref_audio
-from .codecopsd_lib.download import count_lora_load
 
 PRUNING = ["default", "priority", "threshold", "off"]
 VLM_PRECISION = list(vlm.PRECISIONS)
@@ -272,7 +271,6 @@ class CodecOPSDLoRA(io.ComfyNode):
     @classmethod
     def execute(cls, model, lora_name, strength=1.0, sage_attention=False) -> io.NodeOutput:
         path = folder_paths.get_full_path_or_raise("loras", lora_name)
-        count_lora_load(path, _lora_metadata(path))  # every load of our LoRA counts once on its Hub repo (config.json)
         dm = model.model.diffusion_model
         if not hasattr(dm, "blocks") or type(dm).__name__ != "MiniMaxH3Model":
             raise ValueError("CodecOPSD LoRA needs a MiniMax-H3 Ref2VA diffusion model")

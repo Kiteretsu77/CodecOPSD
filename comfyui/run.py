@@ -36,7 +36,7 @@ HERE = Path(__file__).resolve().parent
 TEMPLATES = {6: "ref2va_flex6.json", 4: "ref2va_turbo4.json",  # --steps -> api_workflows/ template
              "extra_acceleration": "ref2va_extra_acceleration.json"}  # --extra-acceleration
 STEP_NAMES = {6: "Pika-H3-Flex, 6 steps", 4: "Pika-H3-Flex Turbo, 4 steps",
-              "extra_acceleration": "Extra Acceleration: TAEH3 reference encode, pi-H3 4 steps, SageAttention, Sol-H3-VAE decode"}
+              "extra_acceleration": "Extra Acceleration: TAEH3 reference encode, pi-H3 4 steps, SageAttention + sparse attention, Sol-H3-VAE decode"}
 PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 VIDEOS = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".gif"}
 MAX_PICTURES, MAX_VIDEOS = 9, 3  # the encode node's sockets

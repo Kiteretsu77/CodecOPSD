@@ -9,8 +9,7 @@ node pack installs on its own, without the repo's own dependencies (diffusers, t
 
 - codec_pruning/: codec pruning (codec.py and __init__.py, unchanged copies);
 - configs/: the settings loader and the two YAML files it reads (codec_pruning.yaml, minimax_h3_ref2va.yaml),
-  unchanged copies;
-- download.py: only the load counter of the CodecOPSD LoRA (`count_lora_load`, `LORA_REPOS`).
+  unchanged copies.
 
 The compiled H.264 reader of codec pruning is the package codecopsd-codec (requirements.txt). Any change to the copied
 files changes the masks: keep them equal to src/codecopsd of the repo.

@@ -1,6 +1,6 @@
 """Pack the example media and the demo's stored example results into the two archives the demo downloads
 (`codecopsd.download.EXAMPLE_ARCHIVES`), written at the repo root (out of git; paths as in the repo, so they unzip at
-the repo root). Upload each to assets/ of its LoRA repo on Hugging Face (`codecopsd.download.LORA_REPOS`, docs/releasing.md).
+the repo root). Upload each to assets/ of its LoRA repo on Hugging Face (`codecopsd.download.LORA_REPOS`).
 
     python scripts/pack_examples.py
 

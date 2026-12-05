@@ -40,7 +40,7 @@ on an $\color{#1a7f37}{\textsf{RTX 5090}}$ ([Consumer GPUs](#consumer_gpus)).
 On MiniMax-H3-Image, it drops $\color{#4493F8}{\boldsymbol{\mathsf{65}}}$ \% of the reference tokens and makes denoising $\color{#1a7f37}{\boldsymbol{\mathsf{2x}}}$ faster. More cases are on
 the <a href="https://kiteretsu77.github.io/CodecOPSD_website/" target="_blank" rel="noopener">project page</a>.
 
-🎬 [Visualization](#visualization) **|** 🔥 [News](#news) **|** 🔧 [Installation](#installation) **|** ⚡ [Quickstart](#quick_start) **|** <img src="comfyui/assets/readme/comfyui_logo.svg" height="18" alt=""> [ComfyUI](#comfyui) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Train](#training)
+🎬 [Vis](#visualization) **|** 🔥 [News](#news) **|** 🔧 [Install](#installation) **|** ⚡ [Quickstart](#quick_start) **|** <img src="comfyui/assets/readme/comfyui_logo.svg" height="18" alt=""> [ComfyUI](#comfyui) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Train](#training) **|** 📬 [Contact](#contact)
 
 ⭐ **If you like CodecOPSD, please help ⭐⭐star⭐⭐ this repo. Thanks!** 🤗
 

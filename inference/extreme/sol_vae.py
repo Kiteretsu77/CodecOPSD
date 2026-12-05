@@ -11,10 +11,9 @@ imports this file.
 Sol-H3-VAE (NVIDIA, huggingface.co/Efficient-Large-Model/Sol-H3-VAE; weights under the MiniMax-H3 community license)
 is the released 36-block H3 ViT decoder cut to 24 blocks and distilled to decode a whole clip in one pass with local
 attention. Read here from Comfy-Org's fp16 copy (`SOL_REPO`, `SOL_FILE`, pinned `SOL_REVISION`; the same decoder cast
-to fp16), downloaded on first use into models/Sol-H3-VAE/ (`weights`); a base-model file like the release's own
-(nothing of ours, so nothing is counted). The decoder below is plain PyTorch for that architecture (no compile, no
-extra package; fp16 and PyTorch SDPA, so any RTX 30, 40 or 50 GPU), checked against NVIDIA's reference engine (mean
-|diff| 0.22 / 255 on one clip):
+to fp16), downloaded on first use into models/Sol-H3-VAE/ (`weights`); a base-model file like the release's own. The
+decoder below is plain PyTorch for that architecture (no compile, no extra package; fp16 and PyTorch SDPA, so any RTX
+30, 40 or 50 GPU), checked against NVIDIA's reference engine (mean |diff| 0.22 / 255 on one clip):
   * every latent voxel is one token; 16 x 16-token spatial windows over 5-latent temporal windows; odd layers shift the
     windows by half a spatial window and by 2 latents in time (clipped at the borders, not cyclic);
   * each native 5-latent block (one 17-frame encoder clip) has 5 global rows (4 learned register tokens + 1 zero

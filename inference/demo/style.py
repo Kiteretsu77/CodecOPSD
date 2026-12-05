@@ -47,6 +47,11 @@ CSS = """
    wrapped over the top of the result); the right end leaves room for the panel's fullscreen and download buttons */
 .ours-panel [data-testid="block-label"], .teacher-panel [data-testid="block-label"] {position: static !important;
   width: fit-content; max-width: calc(100% - 64px); margin: 0 0 6px 0 !important; white-space: normal; line-height: 1.3}
+/* the image results: the picture area takes the panel's height minus the label (one or more lines), so the whole
+   picture shows inside the panel's fixed height and nothing under the panel moves */
+#carousel-image .ours-panel, #carousel-image .teacher-panel {display: flex !important; flex-direction: column}
+#carousel-image .ours-panel > .image-container, #carousel-image .teacher-panel > .image-container {
+  flex: 1 1 0; min-height: 0; height: auto !important}
 .speedup {color: #dc2626; font-weight: 800}
 .drop-pct {font-weight: 700; color: #dc2626; white-space: nowrap}
 .v-student {color: #1d4ed8; font-weight: 700} .v-released {color: #111827; font-weight: 600}
@@ -81,6 +86,11 @@ CSS = """
    reaches below the panel's fixed height: let it show and leave room for it under the video results */
 .ours-panel, .teacher-panel {overflow: visible !important}
 .carousel:has(video) {padding-bottom: 72px !important}
+/* the cover of a running request (Gradio's loading status, sized to the panel) reaches over the same room, and further
+   when a label wraps (Side by Side; the page script keeps its height in --label-h), so it hides the whole player, label
+   to control bar, and no strip of the old video stays in view under it */
+#carousel-video .ours-panel > .wrap.default, #carousel-video .teacher-panel > .wrap.default {
+  bottom: min(-72px, calc(-6px - var(--label-h, 0px))) !important}
 .carousel.side {overflow: visible !important}
 .car-nav.side .car-arrow {visibility: hidden}
 .car-nav.side .car-tab {background: var(--block-background-fill) !important; color: #64748b !important;
@@ -108,6 +118,7 @@ table.stats-table th, table.stats-table td {padding: 2px 10px 2px 0; text-align:
 table.stats-table th:first-child, table.stats-table td:first-child {text-align: left}
 table.stats-table tr.total td {font-weight: 600}
 table.stats-table tr.tokens td {color: #6b7280; font-size: 12px; border-bottom-style: dashed}
+.fine-print {font-size: 12.5px; color: #6b7280; margin: 2px 0 0 4px; line-height: 1.4}
 .stats-note {font-size: 12.5px; color: #6b7280; margin: 6px 0 0 0}
 .page-head {font-size: 15px; margin: 14px 0 0 0 !important}
 /* the header: paper / code / model links, then the authors (small), the demo pages */
@@ -128,6 +139,11 @@ a.hdr-author {color: #1d4ed8; text-decoration: none} a.hdr-author:hover {text-de
 .hdr-demo.on {background: #1d4ed8; color: #ffffff !important}
 .hdr-demo.soon {border-color: var(--border-color-primary); color: #9ca3af !important; font-weight: 500}
 .progress-text {display: none !important}
+/* before a running request has its progress bar (reading the references, waiting for a GPU), Gradio shows only a
+   spinner (a progress text without a number is not drawn): its clock under the spinner, so the page never looks stuck */
+.wrap.default:not(:has(.progress-level)) > .progress-text {display: block !important; position: static !important;
+  order: 1; margin-top: 8px; font-family: inherit !important; font-size: 16px !important; font-weight: 700 !important;
+  color: #111827 !important}
 /* the progress line over a running result: bold and readable (Gradio shows it small, in a monospace font) */
 .progress-level-inner {font-family: inherit !important; font-size: 16px !important; font-weight: 700 !important; color: #111827 !important}
 .hidden-run {display: none !important}
@@ -361,6 +377,10 @@ HEAD = """
   }, true);
   setInterval(() => {
     for (const el of document.querySelectorAll('.carousel')) {
+      for (const p of el.querySelectorAll('.ours-panel, .teacher-panel')) {  // the label's height, for the run cover (CSS)
+        const l = p.querySelector('[data-testid=block-label]'), h = `${l ? l.offsetHeight : 0}px`;
+        if (p.style.getPropertyValue('--label-h') !== h) p.style.setProperty('--label-h', h);
+      }
       if (el.classList.contains('side')) continue;  // Side by Side: `follow` keeps both aligned
       const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
       if (el._page === i) continue;

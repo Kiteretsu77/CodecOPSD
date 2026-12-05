@@ -55,7 +55,7 @@ REPOS = {
     "Pika-H3-Flex": ("Pika-Labs/Pika-H3-Flex", "0ddf55ad7067ca1e76812253bd7b4600df87f759", ["ref2va/adapter.safetensors"]),
     "MiniMax-H3-Image": ("MiniMaxAI/MiniMax-H3-Image", "492fd8c4eca666f1085f57e30738c1e0d86b3439",
                          ["transformer_diffusers/*", "vae_diffusers/*", "text_encoder/*"] + _META),
-    # The extreme path's transformers (inference/extreme/dits.py). Third-party base weights: nothing of ours is counted.
+    # The extreme path's transformers (inference/extreme/dits.py).
     # HyperFlow H3 Flash (`--dit flash`):
     "hyperflow-h3-flash": ("VideoRebirthAI/hyperflow-h3-flash", "6834923e1a9ca4d15a2349a622b6677bea1404cb",
                            ["ref2va_int8_convrot/*", "LICENSE", "NOTICE"]),
@@ -70,7 +70,7 @@ REPOS = {
                           ["transformer/diffusion_pytorch_model.safetensors.index.json"]),
     # The FP8 text encoder (VLM), already converted: a third-party ModelOpt copy of the MiniMax-H3 VLM (the same VLM as
     # MiniMax-H3-Image's), only its text encoder folder. Its FP8 tensors equal our own conversion byte for byte
-    # (codecopsd.models.fp8_linear). Third-party base weights, so nothing of ours is counted on download.
+    # (codecopsd.models.fp8_linear).
     "MiniMax-H3-ModelOpt-Mixed9-Dynamic-FP8": ("feizhai123/MiniMax-H3-ModelOpt-Mixed9-Dynamic-FP8",
                                                "98f87ad983dbcd6a956b6623308626b2245b5098",
                                                ["Ref2VA/text_encoder/*", "LICENSE", "NOTICE"]),
@@ -95,7 +95,7 @@ TENSORS = {"pi-H3": ("MiniMax-H3-Pruned", "pruned_fl2va_tensors.safetensors",
                      + ["time_embedder.table", "norm_out.linear.weight", "norm_out.folded_bias", "norm_out.norm.weight",
                         "proj_out.weight", "proj_out.bias", "audio_proj_out.weight", "audio_proj_out.bias"])}
 # The CodecOPSD LoRAs: their file under models/ -> (Hugging Face repository, pinned revision). Each repository also
-# holds a small config.json (counted downloads, `count_lora_load`) and the example archive of its model under assets/.
+# holds the example archive of its model under assets/.
 LORA_REPOS = {
     "codecopsd_minimax_h3_ref2va.safetensors": ("HikariDawn/CodecOPSD-H3-Ref2VA", "d93fbaa59fc918a99f6a714a50d65ec1555a08ec"),
     "codecopsd_minimax_h3_image.safetensors": ("HikariDawn/CodecOPSD-H3-Image", "4cb7e0fbc5532ba209a0a5826b297955f8e78136"),
@@ -214,7 +214,7 @@ def _range(url, start, end):
 def ensure_tensors(folder, dry_run=False):
     """models/<folder>/<file> of `TENSORS[folder]`: the named tensors of another Hub repo's sharded safetensors model
     (pinned revision), read from its shards with HTTP range requests, one tensor at a time, so only those bytes are
-    downloaded. Written once; third-party base weights, nothing of ours is counted. Returns the file's path."""
+    downloaded. Written once. Returns the file's path."""
     import json
 
     source, file, keys = TENSORS[folder]
@@ -275,7 +275,7 @@ _VLM_FP8_TRIED = {}  # one download attempt per process (the command line and th
 def ensure_vlm_fp8(dry_run=False):
     """Download the FP8 VLM (`VLM_FP8`: its text encoder folder, 29.6 GB) into models/ unless it is complete there.
     Returns its folder, or None (with a note) when it cannot be downloaded: the caller falls back to a saved FP8 VLM
-    or to the bf16 release (`vlm_fp8_source`). Third-party base weights: no download counter of ours."""
+    or to the bf16 release (`vlm_fp8_source`)."""
     path = vlm_fp8_dir()
     if _complete(path):
         return path
@@ -315,34 +315,27 @@ def vlm_fp8_source():
     return None, None
 
 
-_FETCHED = set()  # LoRA files this process downloaded (`ensure_lora`): the Hub counted that download already
+_FROM_HUB = set()  # Hub repos a LoRA was loaded from by repo id in this process (`lora_from_hub`)
 
 
-def count_lora_load(path):
-    """Count one load of a CodecOPSD LoRA in its repository's Hugging Face download statistics (docs/releasing.md): one
-    request for the repository's config.json, which the Hub counts (a cached copy still sends a HEAD request). A LoRA
-    this process just downloaded is not counted twice: the Hub counts that download itself (the count rule of the
-    minimax-h3 library takes the .safetensors files too). Other LoRA files are not ours and are not counted. Failures
-    (offline, no access, `HF_HUB_OFFLINE=1`) are ignored."""
-    entry = LORA_REPOS.get(Path(path).name)
-    if entry is None or str(Path(path).resolve()) in _FETCHED:
-        return
-    try:
-        from huggingface_hub import constants, hf_hub_download
+def lora_from_hub(repo, weight_name):
+    """The local path of `weight_name` in the Hub repo `repo` (a LoRA loaded by repo id): `hf_hub_download` the first
+    time in this process, the cached file without any request after that."""
+    from huggingface_hub import hf_hub_download
 
-        if constants.HF_HUB_OFFLINE:  # a cached config.json would come back without any request: nothing counted
-            print(f"[download] not counted: one load of {entry[0]} (HF_HUB_OFFLINE=1)", flush=True)
-            return
-        hf_hub_download(entry[0], "config.json")
-        print(f"[download] counted: one load of {entry[0]} (config.json request)", flush=True)
-    except Exception as e:
-        print(f"[download] not counted: one load of {entry[0]} ({type(e).__name__})", flush=True)
+    if repo in _FROM_HUB:
+        try:
+            return hf_hub_download(repo, weight_name, local_files_only=True)
+        except Exception:  # not cached: downloaded below
+            pass
+    path = hf_hub_download(repo, weight_name)
+    _FROM_HUB.add(repo)
+    return path
 
 
 def ensure_lora(name, dry_run=False):
     """The CodecOPSD LoRA of `name`: its path in models/, downloaded from its Hugging Face repository (`LORA_REPOS`) when
-    it is not there, or None (with a note) when it cannot be had. Every load is counted where the LoRA is loaded
-    (`count_lora_load`, called by the pipelines' `load_condition_lora`)."""
+    it is not there, or None (with a note) when it cannot be had."""
     path = lora_path(name)
     if path.is_file():
         return path
@@ -357,8 +350,6 @@ def ensure_lora(name, dry_run=False):
     except Exception as e:  # no network, no access: the teacher still runs
         print(f"[download] CodecOPSD LoRA {path.name}: failed ({e!r}); without it, only the teacher runs", flush=True)
         return None
-    _FETCHED.add(str(path.resolve()))
-    print(f"[download] counted: one load of {repo} (the download of {path.name})", flush=True)
     return path
 
 
