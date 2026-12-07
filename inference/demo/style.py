@@ -139,11 +139,10 @@ a.hdr-author {color: #1d4ed8; text-decoration: none} a.hdr-author:hover {text-de
 .hdr-demo.on {background: #1d4ed8; color: #ffffff !important}
 .hdr-demo.soon {border-color: var(--border-color-primary); color: #9ca3af !important; font-weight: 500}
 .progress-text {display: none !important}
-/* before a running request has its progress bar (reading the references, waiting for a GPU), Gradio shows only a
-   spinner (a progress text without a number is not drawn): its clock under the spinner, so the page never looks stuck */
-.wrap.default:not(:has(.progress-level)) > .progress-text {display: block !important; position: static !important;
-  order: 1; margin-top: 8px; font-family: inherit !important; font-size: 16px !important; font-weight: 700 !important;
-  color: #111827 !important}
+/* before a running request has its progress bar (its GPU being lent, the references read), Gradio shows only a
+   spinner (a progress text without a number is not drawn): say under the spinner what the request waits for */
+.wrap.default:not(.hide):not(:has(.progress-level))::after {content: "Waiting for a GPU ..."; order: 1; margin-top: 8px;
+  font-size: 16px; font-weight: 700; color: #111827}
 /* the progress line over a running result: bold and readable (Gradio shows it small, in a monospace font) */
 .progress-level-inner {font-family: inherit !important; font-size: 16px !important; font-weight: 700 !important; color: #111827 !important}
 .hidden-run {display: none !important}

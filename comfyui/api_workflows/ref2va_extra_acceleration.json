@@ -74,7 +74,7 @@
   "class_type": "BasicGuider",
   "inputs": {
    "model": [
-    "17",
+    "19",
     0
    ],
    "conditioning": [
@@ -155,15 +155,14 @@
   }
  },
  "16": {
-  "class_type": "SaveVideo",
+  "class_type": "FastSaveVideoCodecOPSD",
   "inputs": {
    "video": [
     "15",
     0
    ],
    "filename_prefix": "CodecOPSD/anime_karate_extra_acceleration",
-   "format": "auto",
-   "codec": "auto"
+   "encoder": "auto"
   }
  },
  "31": {
@@ -179,31 +178,20 @@
     "1",
     0
    ],
-   "lora_name": "minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors",
+   "lora_name": "pika_h3_flex_ref2va_comfy_bf16.safetensors",
    "strength_model": 1.0
-  }
- },
- "17": {
-  "class_type": "MiniMaxH3SigmaShift",
-  "inputs": {
-   "model": [
-    "19",
-    0
-   ],
-   "shift_video": 12.0,
-   "shift_audio": 3.0
   }
  },
  "9": {
   "class_type": "KSamplerSelect",
   "inputs": {
-   "sampler_name": "euler"
+   "sampler_name": "lcm"
   }
  },
  "10": {
   "class_type": "ManualSigmas",
   "inputs": {
-   "sigmas": "0.996539772, 0.964451253, 0.899297357, 0.695652187, 0"
+   "sigmas": "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0"
   }
  },
  "19": {

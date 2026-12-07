@@ -8,6 +8,8 @@
   (each "minimax_refs" block), so no extra link is needed. A reference video is ComfyUI's own Load Video output (VIDEO,
   decoded here the app's way) or any IMAGE frames.
 - "CodecOPSD LoRA" (MODEL -> MODEL) applies our LoRA to the reference rows only and drops the tokens the masks drop.
+- "Save Video (fast)" (node id FastSaveVideoCodecOPSD) writes the same MP4 as ComfyUI's Save Video, faster
+  (save_video.py: YUV conversion on the GPU, NVENC when the GPU has it, else libx264 at a faster preset).
 """
 
 import os
@@ -21,10 +23,12 @@ import comfy.patcher_extension
 import folder_paths
 import node_helpers
 import nodes as comfy_nodes
-from comfy_api.latest import ComfyExtension, io
+from comfy.cli_args import args
+from comfy_api.latest import ComfyExtension, InputImpl, Types, io, ui
 
 from . import codecopsd_glue as glue
 from . import patch
+from . import save_video
 from . import vae_encode
 from . import vlm
 from .h3_helpers import FPS, empty_av_latent, encode_ref_audio
@@ -286,9 +290,64 @@ class CodecOPSDLoRA(io.ComfyNode):
         return io.NodeOutput(m)
 
 
+class FastSaveVideo(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="FastSaveVideoCodecOPSD",
+            display_name="Save Video (fast)",
+            category="video",
+            description="ComfyUI's Save Video as MP4 (H.264, AAC audio, the workflow in the metadata), faster: the "
+                        "frames go to YUV on the GPU and NVIDIA's video encoder (NVENC) encodes them when the GPU has "
+                        "one, otherwise libx264 at a faster preset. Other videos (HDR, 10-bit, alpha, already encoded) "
+                        "are written by ComfyUI's own Save Video code.",
+            inputs=[
+                io.Video.Input("video", tooltip="The video to save."),
+                io.String.Input("filename_prefix", default="video/ComfyUI",
+                                tooltip="The prefix for the file to save, as in Save Video."),
+                io.Combo.Input("encoder", options=save_video.ENCODERS, default="auto", optional=True,
+                               tooltip="auto / nvenc: NVIDIA's video encoder when the GPU has one, else libx264\n"
+                                       "x264: libx264 on the CPU"),
+            ],
+            hidden=[io.Hidden.prompt, io.Hidden.extra_pnginfo],
+            is_output_node=True,
+            outputs=[io.Video.Output("video", tooltip="The input video, unchanged.")],
+        )
+
+    @classmethod
+    def execute(cls, video, filename_prefix, encoder="auto") -> io.NodeOutput:
+        t0 = time.perf_counter()
+        width, height = video.get_dimensions()
+        folder, filename, counter, subfolder, _ = folder_paths.get_save_image_path(
+            filename_prefix, folder_paths.get_output_directory(), width, height)
+        metadata = None
+        if not args.disable_metadata:  # as Save Video: the workflow and the prompt
+            metadata = dict(cls.hidden.extra_pnginfo or {})
+            if cls.hidden.prompt is not None:
+                metadata["prompt"] = cls.hidden.prompt
+            metadata = metadata or None
+        file = f"{filename}_{counter:05}_.mp4"
+        path = os.path.join(folder, file)
+        if isinstance(video, InputImpl.VideoFromComponents):
+            parts = video.get_components()
+            subsampling = video.get_chroma_subsampling() if hasattr(video, "get_chroma_subsampling") else None
+            problem = save_video.fast_path_problem(parts, video.get_bit_depth(), video.get_color_space(), subsampling)
+        else:
+            problem = "not frames (an encoded video)"
+        if problem:
+            video.save_to(path, format=Types.VideoContainer.MP4, codec=Types.VideoCodec.AUTO, metadata=metadata)
+            rec = {"encoder": "ComfyUI Save Video", "why": problem}
+        else:
+            device = comfy.model_management.get_torch_device()
+            rec = save_video.save(parts, path, metadata, encoder,
+                                  device if device.type == "cuda" else torch.device("cpu"))
+        glue.log_stage({"stage": "save", "file": file, **rec, "node_s": round(time.perf_counter() - t0, 4)})
+        return io.NodeOutput(video, ui=ui.PreviewVideo([ui.SavedResult(file, subfolder, io.FolderType.output)]))
+
+
 class CodecOPSDExtension(ComfyExtension):
     async def get_node_list(self):
-        return [CodecOPSDRef2VAEncode, CodecOPSDLoRA]
+        return [CodecOPSDRef2VAEncode, CodecOPSDLoRA, FastSaveVideo]
 
 
 async def comfy_entrypoint() -> CodecOPSDExtension:

@@ -13,6 +13,7 @@ import json
 import re
 import time
 
+from . import state
 from .state import LABELS, OUT, SHORT, STATS, budget_gib
 
 
@@ -102,15 +103,23 @@ def stats_html(runs, stored=()):
         cells = "".join(f"<td>{table[w][row]:.1f}</td>" if row in table[w] else "<td>&ndash;</td>" for w in have)
         body.append(f"<tr><td>{html.escape(row)}</td>{cells}</tr>")
         if row == "denoise" and any(tokens[w] for w in have):
-            teacher = tokens.get("released")
+            # first the condition tokens (the references: all of them for the Teacher, the kept ones for Ours, as in
+            # the Tokens line above the table), then every token of a denoising step
+            refs = [r for r in (runs.get("student") or {}).get("refs") or [] if r.get("total")]
+            cond = ({"released": sum(r["total"] for r in refs), "student": sum(r["kept"] for r in refs)} if refs
+                    else {})
 
-            def cell(w):
-                if not tokens[w]:
+            def cell(count, w):
+                if not count.get(w):
                     return "<td>&ndash;</td>"
-                cut = (f" (\u2212{1 - tokens[w] / teacher:.0%})" if w == "student" and teacher and tokens[w] < teacher
+                teacher = count.get("released")
+                cut = (f" (\u2212{1 - count[w] / teacher:.0%})" if w == "student" and teacher and count[w] < teacher
                        else "")
-                return f"<td>{tokens[w] / 1000:.1f}K{cut}</td>"
-            body.append(f"<tr class='tokens'><td>total tokens</td>{''.join(cell(w) for w in have)}</tr>")
+                return f"<td>{count[w] / 1000:.1f}K{cut}</td>"
+            body.append(f"<tr class='tokens'><td>condition tokens</td>{''.join(cell(cond, w) for w in have)}</tr>")
+            rest = "noisy, VLM, audio" if (state.PAGE or {}).get("model") in state.VIDEO_MODELS else "noisy, VLM"
+            body.append(f"<tr class='tokens'><td>total tokens (incl. {rest})</td>"
+                        f"{''.join(cell(tokens, w) for w in have)}</tr>")
     body.append("<tr class='total'><td>whole run</td>" + "".join(f"<td>{totals[w]:.1f}</td>" for w in have) + "</tr>")
     memory = "; ".join(f"{SHORT[w]} peak {runs[w]['process']:.1f} GB" for w in have if runs[w].get("process"))
     budget = f" (budget {budget_gib():g} GB)" if budget_gib() else ""

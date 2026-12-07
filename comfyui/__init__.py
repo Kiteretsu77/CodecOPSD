@@ -1,6 +1,7 @@
 """ComfyUI-CodecOPSD: CodecOPSD codec pruning for ComfyUI's native MiniMax-H3 Ref2VA.
 
-Two nodes (nodes.py): "MiniMax H3 Reference to Video with CodecOPSD" and "CodecOPSD LoRA". Ready graphs:
+Two nodes (nodes.py): "MiniMax H3 Reference to Video with CodecOPSD" and "CodecOPSD LoRA", plus "Save Video (fast)"
+(save_video.py), the same MP4 as ComfyUI's Save Video, written faster. Ready graphs:
 example_workflows/. Dependencies: requirements.txt (the codec reader codecopsd-codec, imageio-ffmpeg); the CodecOPSD
 code the nodes run is bundled in codecopsd_lib/. Linux and Windows: on macOS the nodes are registered, and a Run
 with codec pruning on stops with a clear message.

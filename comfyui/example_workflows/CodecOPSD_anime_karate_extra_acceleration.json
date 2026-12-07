@@ -830,7 +830,7 @@
   },
   {
    "id": 12,
-   "type": "SaveVideo",
+   "type": "FastSaveVideoCodecOPSD",
    "pos": [
     1040,
     880
@@ -859,30 +859,12 @@
      "link": null
     },
     {
-     "localized_name": "format",
-     "name": "format",
-     "type": "COMFY_DYNAMICCOMBO_V3",
-     "widget": {
-      "name": "format"
-     },
-     "link": null
-    },
-    {
-     "localized_name": "codec",
-     "name": "format.codec",
-     "type": "COMFY_DYNAMICCOMBO_V3",
-     "widget": {
-      "name": "format.codec"
-     },
-     "link": null
-    },
-    {
-     "localized_name": "codec",
-     "name": "codec",
+     "localized_name": "encoder",
+     "name": "encoder",
      "shape": 7,
-     "type": "COMFY_DYNAMICCOMBO_V3",
+     "type": "COMBO",
      "widget": {
-      "name": "codec"
+      "name": "encoder"
      },
      "link": null
     }
@@ -897,19 +879,15 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "SaveVideo"
+    "Node name for S&R": "FastSaveVideoCodecOPSD"
    },
    "widgets_values": [
     "CodecOPSD/anime_karate_extra_acceleration",
-    "auto",
-    "auto",
     "auto"
    ],
    "widgets_values_named": {
-    "filename_prefix": "CodecOPSD/anime_karate_pih3_4step",
-    "format": "auto",
-    "format.codec": "auto",
-    "codec": "auto"
+    "filename_prefix": "CodecOPSD/anime_karate_extra_acceleration",
+    "encoder": "auto"
    }
   },
   {
@@ -1024,75 +1002,12 @@
     "Node name for S&R": "LoraLoaderModelOnly"
    },
    "widgets_values": [
-    "minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors",
+    "pika_h3_flex_ref2va_comfy_bf16.safetensors",
     1
    ],
    "widgets_values_named": {
-    "lora_name": "minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors",
+    "lora_name": "pika_h3_flex_ref2va_comfy_bf16.safetensors",
     "strength_model": 1
-   }
-  },
-  {
-   "id": 15,
-   "type": "MiniMaxH3SigmaShift",
-   "pos": [
-    1040,
-    690
-   ],
-   "size": [
-    400,
-    150
-   ],
-   "flags": {},
-   "order": 14,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "model",
-     "name": "model",
-     "type": "MODEL",
-     "link": 20
-    },
-    {
-     "localized_name": "shift_video",
-     "name": "shift_video",
-     "type": "FLOAT",
-     "widget": {
-      "name": "shift_video"
-     },
-     "link": null
-    },
-    {
-     "localized_name": "shift_audio",
-     "name": "shift_audio",
-     "type": "FLOAT",
-     "widget": {
-      "name": "shift_audio"
-     },
-     "link": null
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "MODEL",
-     "name": "MODEL",
-     "type": "MODEL",
-     "slot_index": 0,
-     "links": [
-      5
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "MiniMaxH3SigmaShift"
-   },
-   "widgets_values": [
-    12,
-    3
-   ],
-   "widgets_values_named": {
-    "shift_video": 12,
-    "shift_audio": 3
    }
   },
   {
@@ -1135,10 +1050,10 @@
     "Node name for S&R": "KSamplerSelect"
    },
    "widgets_values": [
-    "euler"
+    "lcm"
    ],
    "widgets_values_named": {
-    "sampler_name": "euler"
+    "sampler_name": "lcm"
    }
   },
   {
@@ -1181,10 +1096,10 @@
     "Node name for S&R": "ManualSigmas"
    },
    "widgets_values": [
-    "0.996539772, 0.964451253, 0.899297357, 0.695652187, 0"
+    "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0"
    ],
    "widgets_values_named": {
-    "sigmas": "0.996539772, 0.964451253, 0.899297357, 0.695652187, 0"
+    "sigmas": "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0"
    }
   },
   {
@@ -1244,7 +1159,7 @@
      "type": "MODEL",
      "slot_index": 0,
      "links": [
-      20
+      5
      ]
     }
    ],
@@ -1554,7 +1469,7 @@
   ],
   [
    5,
-   15,
+   18,
    0,
    6,
    0,
@@ -1669,14 +1584,6 @@
    1,
    0,
    14,
-   0,
-   "MODEL"
-  ],
-  [
-   20,
-   18,
-   0,
-   15,
    0,
    "MODEL"
   ],

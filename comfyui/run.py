@@ -17,6 +17,9 @@ or newer runs it, on the same machine as ComfyUI or not.
     python run.py --extra-acceleration --prompt $I/anime_karate_prompt.txt --reference $I/anime_karate_picture_1.jpg \\
         --reference $I/anime_karate_picture_2.jpg --reference $I/anime_karate_video_1.mp4 --out anime_karate_extra.mp4
 
+    python run.py --extreme --prompt $I/anime_karate_prompt.txt --reference $I/anime_karate_picture_1.jpg \\
+        --reference $I/anime_karate_picture_2.jpg --reference $I/anime_karate_video_1.mp4 --out anime_karate_extreme.mp4
+
 References keep their order: pictures go to Load Image nodes, videos to Load Video nodes, each kind in the order given.
 """
 
@@ -34,18 +37,22 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEMPLATES = {6: "ref2va_flex6.json", 4: "ref2va_turbo4.json",  # --steps -> api_workflows/ template
-             "extra_acceleration": "ref2va_extra_acceleration.json"}  # --extra-acceleration
+             "extra_acceleration": "ref2va_extra_acceleration.json",  # --extra-acceleration
+             "extreme": "ref2va_extreme.json"}  # --extreme
 STEP_NAMES = {6: "Pika-H3-Flex, 6 steps", 4: "Pika-H3-Flex Turbo, 4 steps",
-              "extra_acceleration": "Extra Acceleration: TAEH3 reference encode, pi-H3 4 steps, SageAttention + sparse attention, Sol-H3-VAE decode"}
+              "extra_acceleration": "Extra Acceleration: Pika-H3-Flex 6 steps, TAEH3 reference encode, SageAttention (when installed) + sparse attention, Sol-H3-VAE decode, fast video save",
+              "extreme": "Extreme Acceleration: pi-H3 2 steps with its DWD decode head, TAEH3 reference encode, SageAttention (when installed) + sparse attention, fast video save"}
+PIFLOW_NODES = ("Load LakonLab Adapter", "pi-Flow Scheduler", "DWD Decode")  # Extreme Acceleration: ComfyUI-piFlow
 PICTURES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 VIDEOS = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".gif"}
 MAX_PICTURES, MAX_VIDEOS = 9, 3  # the encode node's sockets
 ENCODE = "CodecOPSDRef2VAEncode"
+SAVES = ("SaveVideo", "FastSaveVideoCodecOPSD")  # ComfyUI's Save Video and our Save Video (fast)
 REF_PREFIXES = ("ref_images.", "ref_videos.", "ref_video_audios.", "ref_audios.")
 # (node type, input) -> ComfyUI model folder of the file it names
 MODEL_INPUTS = {("UNETLoader", "unet_name"): "diffusion_models", ("CLIPLoader", "clip_name"): "text_encoders",
                 ("VAELoader", "vae_name"): "vae", ("LoraLoaderModelOnly", "lora_name"): "loras",
-                ("CodecOPSDLoRA", "lora_name"): "loras"}
+                ("CodecOPSDLoRA", "lora_name"): "loras", ("Load LakonLab Adapter", "adapter_name"): "loras"}
 APPROX_VAES = ("taeh3",)  # Load VAE lists these from models/vae_approx (ComfyUI nodes.py VAELoader.video_taes)
 HF = "https://huggingface.co"
 SOURCES = {
@@ -58,7 +65,7 @@ SOURCES = {
     "pika_h3_flex_ref2va_comfy_bf16.safetensors": f"{HF}/Pika-Labs/Pika-H3-Flex (comfy/loras/)",
     "pika_h3_flex_turbo_4step_ref2va.safetensors": f"{HF}/Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
     "codecopsd_minimax_h3_ref2va.safetensors": f"{HF}/HikariDawn/CodecOPSD-H3-Ref2VA",
-    "minimax_pi_h3_4step_fl2va_pruned_rank_64_fp16.safetensors": f"{HF}/Kijai/MiniMax-H3_comfy (loras/pi-H3/)",
+    "pi_h3_2step_dwd_adapter_int8_convrot.safetensors": f"{HF}/Lakonik/pi-H3",
 }
 
 
@@ -155,6 +162,10 @@ def check_server(server, graph):
         raise RunError("the CodecOPSD nodes are not loaded in this ComfyUI: install the pack into "
                        "ComfyUI/custom_nodes/ComfyUI-CodecOPSD and look for [CodecOPSD] lines or IMPORT FAILED in "
                        "the ComfyUI log")
+    for cls in sorted({v["class_type"] for v in graph.values()} & set(PIFLOW_NODES)):
+        if cls not in server.json(f"/object_info/{urllib.parse.quote(cls)}"):
+            raise RunError(f"Extreme Acceleration needs ComfyUI-piFlow ({cls!r} is not loaded): git clone "
+                           "https://github.com/Lakonik/ComfyUI-piFlow into ComfyUI/custom_nodes and restart ComfyUI")
     missing, listed = [], {}
     for node in graph.values():
         for (cls, key), folder in MODEL_INPUTS.items():
@@ -192,7 +203,7 @@ def build_graph(template, prompt, pictures, videos, args):
     for node in graph.values():
         if node["class_type"] == "RandomNoise":
             node["inputs"]["noise_seed"] = args.seed
-        if node["class_type"] == "SaveVideo":
+        if node["class_type"] in SAVES:
             node["inputs"]["filename_prefix"] = "CodecOPSD/run"
     return graph
 
@@ -241,15 +252,20 @@ def main():
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--steps", type=int, default=6, help=f"6: {STEP_NAMES[6]} (default); 4: {STEP_NAMES[4]}")
     p.add_argument("--extra-acceleration", action="store_true",
-                   help="the Extra Acceleration workflow: TAEH3 reference encode, pi-H3 4-step DiT with SageAttention (when "
-                        "installed) and Sol-H3-VAE decode; --steps is not used")
+                   help="the Extra Acceleration workflow: Pika-H3-Flex 6 steps with TAEH3 reference encode, SageAttention (when "
+                        "installed) + sparse attention, Sol-H3-VAE decode and fast video save; --steps is not used")
+    p.add_argument("--extreme", action="store_true",
+                   help="the Extreme Acceleration workflow: pi-H3 2 steps with its DWD decode head, otherwise as "
+                        "--extra-acceleration; needs ComfyUI-piFlow; --steps is not used")
     p.add_argument("--out", default="result.mp4", help="where the video is written")
     p.add_argument("--url", default="http://127.0.0.1:8188", help="the ComfyUI server")
     p.add_argument("--timeout", type=float, default=3600, help="seconds to wait for the result")
     args = p.parse_args()
     try:
         pictures, videos = check_args(args)
-        key = "extra_acceleration" if args.extra_acceleration else args.steps
+        if args.extreme and args.extra_acceleration:
+            raise RunError("--extreme and --extra-acceleration are two different workflows: give one of them")
+        key = "extreme" if args.extreme else "extra_acceleration" if args.extra_acceleration else args.steps
         template = json.loads((HERE / "api_workflows" / TEMPLATES[key]).read_text())
         server = Server(args.url)
         check_server(server, template)
@@ -268,7 +284,7 @@ def main():
                     raise RunError(f"the run failed in {msg.get('node_type')}: {msg.get('exception_message', '').strip()}")
             raise RunError(f"the run ended with status {status.get('status_str')!r}")
         stamps = {kind: msg.get("timestamp") for kind, msg in status.get("messages", [])}
-        saves = [k for k, v in graph.items() if v["class_type"] == "SaveVideo"]  # not Load Video's input preview
+        saves = [k for k, v in graph.items() if v["class_type"] in SAVES]  # not Load Video's input preview
         files = [f for k in saves for items in entry.get("outputs", {}).get(k, {}).values() if isinstance(items, list)
                  for f in items if isinstance(f, dict) and f.get("filename") and f.get("type", "output") == "output"]
         if not files:
