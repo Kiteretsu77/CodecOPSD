@@ -192,13 +192,16 @@ object).
 (1 to 7 reference images and videos, with 3 to 15 s outputs), whose DiT input in the ComfyUI template, conditions
 included, **spans 19k to 164k tokens** at 480p and **46k to 234k tokens** at 768p (before Codec pruning).
 
-**Windows:** the [Standard Version](#standard-version) also runs on a Windows laptop, RTX 5070 Ti Laptop GPU (12 GB),
-32 GB CPU memory, `CodecOPSD_anime_karate_flex6`, first run, no SageAttention:
+**Windows:** all three versions also run on a Windows laptop, RTX 5070 Ti Laptop GPU (12 GB), 32 GB CPU memory, with
+our example workflows `CodecOPSD_anime_karate_flex6` / `_extra_acceleration` / `_extreme` at **480p** (832 x 480, 124
+frames), first run, no SageAttention:
 
 | workflow | time | denoising | GPU memory, peak |
 |---|---|---|---|
-| ComfyUI standard workflow | 796 s | 674 s | 11.2 GiB |
-| Standard Version (CodecOPSD) | 234 s (3.4x) | 144 s (4.7x) | 11.2 GiB |
+| ComfyUI template (Original) | 796 s | 674 s | 11.2 GiB |
+| [Standard](#standard-version) | 235 s (3.4x) | 144 s (4.7x) | 11.2 GiB |
+| [Extra Accelerated](#extra-accelerated-version) | 141 s (5.6x) | 86 s (7.8x) | 11.1 GiB |
+| [Extreme Accelerated](#extreme-accelerated-version) | 84.1 s (9.5x) | 33 s, 2 steps (20x) | 11.2 GiB |
 
 <a name="standard-version"></a>
 ## $\color{#4493F8}{\boldsymbol{\mathsf{Standard\ Version}}}$
