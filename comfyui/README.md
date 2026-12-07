@@ -183,7 +183,7 @@ object).
 | version | RTX&nbsp;3090<br>24&nbsp;GB | RTX&nbsp;4000&nbsp;Ada<br>20&nbsp;GB&nbsp;<small><i>≈&nbsp;4060&nbsp;Ti</i></small> | RTX&nbsp;5080<br>16&nbsp;GB | RTX&nbsp;PRO&nbsp;6000<br>96&nbsp;GB | quality:<br>good&nbsp;/&nbsp;minor&nbsp;/&nbsp;bad | main purpose |
 |---|---|---|---|---|---|---|
 | ComfyUI template (Original) | 903&nbsp;/&nbsp;1415 | 951&nbsp;/&nbsp;1424 | 475&nbsp;/&nbsp;786 | 190&nbsp;/&nbsp;326 | 31&nbsp;/&nbsp;3&nbsp;/&nbsp;2 | <small>anchor&nbsp;baseline</small> |
-| [Standard](#standard-version) | 194&nbsp;/&nbsp;584 | 215&nbsp;/&nbsp;692 | 126&nbsp;/&nbsp;381 | 42.2&nbsp;/&nbsp;141 | 33&nbsp;/&nbsp;3&nbsp;/&nbsp;0 | <small>minimal&nbsp;changes,<br>for&nbsp;a&nbsp;clear&nbsp;illustration</small> |
+| [Standard](#standard-version) +CodecOPSD | 194&nbsp;/&nbsp;584 | 215&nbsp;/&nbsp;692 | 126&nbsp;/&nbsp;381 | 42.2&nbsp;/&nbsp;141 | 33&nbsp;/&nbsp;3&nbsp;/&nbsp;0 | <small>minimal&nbsp;changes,<br>for&nbsp;a&nbsp;clear&nbsp;illustration</small> |
 | [Extra Accelerated](#extra-accelerated-version) | 93.2&nbsp;/&nbsp;235 | 131&nbsp;/&nbsp;325 | 54.3&nbsp;/&nbsp;122 | 24.3&nbsp;/&nbsp;63.4 | 34&nbsp;/&nbsp;1&nbsp;/&nbsp;1 | $\small\color{#CF222E}{\textit{our recommended setting,}}$<br><small>the&nbsp;one&nbsp;we&nbsp;use&nbsp;most</small> |
 | [Extreme Accelerated](#extreme-accelerated-version) | 43.5&nbsp;/&nbsp;80.8 | 51.1&nbsp;/&nbsp;119 | 25.1&nbsp;/&nbsp;55.5 | 10.8&nbsp;/&nbsp;24.2 | 17&nbsp;/&nbsp;16&nbsp;/&nbsp;3 | <small>very&nbsp;fast&nbsp;but&nbsp;slightly&nbsp;unstable,<br>for&nbsp;drafting</small> |
 
@@ -199,7 +199,7 @@ frames), first run, no SageAttention:
 | workflow | time | denoising | GPU memory, peak |
 |---|---|---|---|
 | ComfyUI template (Original) | 796 s | 674 s | 11.2 GiB |
-| [Standard](#standard-version) | 235 s (3.4x) | 144 s (4.7x) | 11.2 GiB |
+| [Standard](#standard-version) +CodecOPSD | 235 s (3.4x) | 144 s (4.7x) | 11.2 GiB |
 | [Extra Accelerated](#extra-accelerated-version) | 141 s (5.6x) | 86 s (7.8x) | 11.1 GiB |
 | [Extreme Accelerated](#extreme-accelerated-version) | 84.1 s (9.5x) | 33 s, 2 steps (20x) | 11.2 GiB |
 
@@ -286,8 +286,8 @@ python run.py --extra-acceleration --prompt "The girl of <Picture 1> does the ka
 
 Faster than our [Extra Acceleration](#extra-accelerated-version), but at some cost in quality, best for quick drafting purposes. 
 The key feature is that we introduce [pi-H3](https://huggingface.co/Lakonik/pi-H3) here. 
-Once, in our model training, we find that FL2VA weight can do zero-shot reference to video, so we 
-Even though it was trained for FL2VA (first-last frame), but we find that it also follows the references of Ref2VA, though less stably. 
+Once, in our model training, we find that FL2VA weight can do zero-shot reference to video; so, 
+even though Pi-H3 was trained for FL2VA, we still find that it can follows the references of Ref2VA, though less stable. 
 On top of Extra Acceleration, two parts change:
 
 1. **DiT:** pi-H3 LoRA with $\color{#E36209}{\boldsymbol{\mathsf{2\ steps}}}$, instead of the 6-step Pika H3 Flex LoRA.
