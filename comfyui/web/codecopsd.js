@@ -38,8 +38,9 @@ function fixValues(node) {
 
 // Options that do nothing in the chosen codec_pruning mode are greyed out: the drop rate is used by "priority" only,
 // and with "off" nothing is dropped, so vlm_drop has no effect either. The sizing options always apply.
+const PRUNING_NODES = ["CodecOPSDRef2VAEncode", "CodecOPSDImageConditioning"];
 function linkPruning(node) {
-  if (String(node?.comfyClass || node?.type || "") !== "CodecOPSDRef2VAEncode") return;
+  if (!PRUNING_NODES.includes(String(node?.comfyClass || node?.type || ""))) return;
   const mode = node.widgets?.find((w) => w.name === "codec_pruning");
   if (!mode || mode.__codecopsdLinked) return;
   const apply = () => {

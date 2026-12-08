@@ -128,7 +128,9 @@ on its own rollouts from the teacher, which sees every condition token:
   [Space](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image).
 - **2026-11-30**: Fully optimized MiniMax-H3 Ref2VA for edge GPUs (12 to 32 GB): see [Consumer GPUs](#consumer_gpus).
 - **2026-12-02**: CodecOPSD in ComfyUI on its native MiniMax-H3 Ref2VA, with example workflows: see [ComfyUI](#comfyui).
-- **2026-12-03**: Windows tested (RTX 5070 Ti Laptop): 2.25x faster at the same resolution, 3.4x vs. ComfyUI's standard workflow.
+- **2026-12-03**: [Windows support](comfyui/README_H3_Ref2VA.md#install) for our ComfyUI nodes.
+- **2026-12-08**: CodecOPSD in ComfyUI on its native MiniMax-H3-Image, with Standard and Extra Accelerated workflows: see
+  [ComfyUI](comfyui/README_H3_Image.md).
 - [ ] Check the training code
 - [ ] Extend to Cosmos 3 Nano
 - [ ] Extend to Qwen-Image 2.1
@@ -231,7 +233,10 @@ $\color{#4493F8}{\boldsymbol{\mathsf{two\ nodes}}}$ of ComfyUI's graph; the rest
   RTX 5060 Ti 16 GB, RTX 5070 / 5070 Ti, RTX 5080, RTX 5090 (12-32 GB GPU memory)
 - **Min CPU memory requirement:** 32 GB
 
-Instructions are in [comfyui/README.md](comfyui/README.md).
+Instructions:
+
+- MiniMax-H3 Ref2VA (video): [comfyui/README_H3_Ref2VA.md](comfyui/README_H3_Ref2VA.md)
+- MiniMax-H3-Image: [comfyui/README_H3_Image.md](comfyui/README_H3_Image.md)
 
 ## <a name="inference"></a> Inference 🚀
 

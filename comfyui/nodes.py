@@ -347,7 +347,8 @@ class FastSaveVideo(io.ComfyNode):
 
 class CodecOPSDExtension(ComfyExtension):
     async def get_node_list(self):
-        return [CodecOPSDRef2VAEncode, CodecOPSDLoRA, FastSaveVideo]
+        from .image_nodes import IMAGE_NODES  # the MiniMax-H3-Image nodes (image_nodes.py)
+        return [CodecOPSDRef2VAEncode, CodecOPSDLoRA, FastSaveVideo, *IMAGE_NODES]
 
 
 async def comfy_entrypoint() -> CodecOPSDExtension:

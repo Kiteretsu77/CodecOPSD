@@ -1,0 +1,179 @@
+{
+ "29": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "minimax_h3_image_pruned_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "30": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+   "type": "minimax",
+   "device": "default"
+  }
+ },
+ "31": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "minimax_h3_image_vae_fp16.safetensors"
+  }
+ },
+ "70": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "taeh3.safetensors"
+  }
+ },
+ "63": {
+  "class_type": "CodecOPSDImageLoRA",
+  "inputs": {
+   "model": [
+    "29",
+    0
+   ],
+   "lora_name": "codecopsd_minimax_h3_image.safetensors",
+   "strength": 1.0,
+   "sage_attention": false
+  }
+ },
+ "32": {
+  "class_type": "CodecOPSDImageConditioning",
+  "inputs": {
+   "clip": [
+    "30",
+    0
+   ],
+   "vae": [
+    "70",
+    0
+   ],
+   "prompt": "Put the laptop <Picture 1>, lamp <Picture 2>, plant <Picture 3>, mug <Picture 4> and headphones <Picture 5> on the desk in <Picture 6> in the evening, with the lamp and the mug on the left side of the desk, the mug's handle pointing to the right as in <Picture 4>. The lamp is on and casts warm light on the desk. Add a large white \"CodecOPSD\" logo on the mug, curving with its surface.",
+   "width": 2496,
+   "height": 1664,
+   "codec_pruning": "default",
+   "vlm_drop": true,
+   "vlm_precision": "bf16",
+   "images.image_1": [
+    "64",
+    0
+   ],
+   "images.image_2": [
+    "65",
+    0
+   ],
+   "images.image_3": [
+    "66",
+    0
+   ],
+   "images.image_4": [
+    "67",
+    0
+   ],
+   "images.image_5": [
+    "68",
+    0
+   ],
+   "images.image_6": [
+    "69",
+    0
+   ]
+  }
+ },
+ "33": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "32",
+    0
+   ]
+  }
+ },
+ "38": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "63",
+    0
+   ],
+   "positive": [
+    "32",
+    0
+   ],
+   "negative": [
+    "33",
+    0
+   ],
+   "latent_image": [
+    "32",
+    1
+   ],
+   "seed": 43,
+   "steps": 6,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1.0
+  }
+ },
+ "42": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "38",
+    0
+   ],
+   "vae": [
+    "31",
+    0
+   ]
+  }
+ },
+ "9": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "42",
+    0
+   ],
+   "filename_prefix": "CodecOPSD/CodecOPSD_desk_setup_edit_image_extra_acceleration"
+  }
+ },
+ "64": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "desk_setup_1.jpg"
+  }
+ },
+ "65": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "desk_setup_2.jpg"
+  }
+ },
+ "66": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "desk_setup_3.jpg"
+  }
+ },
+ "67": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "desk_setup_4.jpg"
+  }
+ },
+ "68": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "desk_setup_5.jpg"
+  }
+ },
+ "69": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "desk_setup_6.jpg"
+  }
+ }
+}
