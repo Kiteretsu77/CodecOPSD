@@ -1,27 +1,14 @@
-CodecOPSD License
+Copyright 2026, Adobe Inc. and its licensors. All rights reserved.
 
-Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
+ADOBE RESEARCH LICENSE
 
-This license covers the source code of this repository (the "Software"), except the third-party parts listed in
-section 3.
+Adobe grants any person or entity ("you" or "your") obtaining a copy of these certain research materials that are owned by Adobe ("Licensed Materials") a nonexclusive, worldwide, royalty-free, revocable, fully paid license to (A) reproduce, use, modify, and publicly display the Licensed Materials; and (B) redistribute the Licensed Materials, and modifications or derivative works thereof, provided the following conditions are met:
 
-1. Research use. Any person or organization, companies included, may use, copy, modify, merge and distribute the
-   Software free of charge for research purposes, including publishing papers, benchmarks and other research results
-   that use or build on it, provided that this copyright notice and this license are kept in every copy or
-   substantial portion of the Software.
+- The rights granted herein may be exercised for noncommercial research purposes (i.e., academic research and teaching) only. Noncommercial research purposes do not include commercial licensing or distribution, development of commercial products, or any other activity that results in commercial gain.
+- You may add your own copyright statement to your modifications and/or provide additional or different license terms for use, reproduction, modification, public display, and redistribution of your modifications and derivative works, provided that such license terms limit the use, reproduction, modification, public display, and redistribution of such modifications and derivative works to noncommercial research purposes only.
+- You acknowledge that Adobe and its licensors own all right, title, and interest in the Licensed Materials.
+- All copies of the Licensed Materials must include the above copyright notice, this list of conditions, and the disclaimer below.
 
-2. Commercial use. Any commercial use of the Software or of works derived from it, such as use in or for a product
-   or a service, or any other use meant for commercial advantage or monetary compensation, needs a separate license
-   from the authors. Contact: TODO (email for commercial licensing).
+Failure to meet any of the above conditions will automatically terminate the rights granted herein.
 
-3. Third-party parts keep their own licenses:
-   - src/codecopsd/codec_gazer/csrc/ffmpeg-5.1.patch modifies FFmpeg 5.1; FFmpeg and the patched FFmpeg are under the
-     GNU Lesser General Public License 2.1 or later.
-   - The models and weights this code runs (MiniMax-H3, MiniMax-H3-Image and the weights built on them) are not
-     covered by this license; they keep the licenses of their releases.
-
-4. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
-   LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-   SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
-   CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
-   IN THE SOFTWARE.
+THE LICENSED MATERIALS ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND. THE ENTIRE RISK AS TO THE USE, RESULTS, AND PERFORMANCE OF THE LICENSED MATERIALS IS ASSUMED BY YOU. ADOBE DISCLAIMS ALL WARRANTIES, EXPRESS, IMPLIED OR STATUTORY, WITH REGARD TO YOUR USE OF THE LICENSED MATERIALS, INCLUDING, BUT NOT LIMITED TO, NONINFRINGEMENT OF THIRD-PARTY RIGHTS. IN NO EVENT WILL ADOBE BE LIABLE FOR ANY ACTUAL, INCIDENTAL, SPECIAL OR CONSEQUENTIAL DAMAGES, INCLUDING WITHOUT LIMITATION, LOSS OF PROFITS OR OTHER COMMERCIAL LOSS, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE LICENSED MATERIALS, EVEN IF ADOBE HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
