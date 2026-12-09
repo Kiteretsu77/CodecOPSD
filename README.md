@@ -8,12 +8,12 @@
 <a href="https://kiteretsu77.github.io/BoyangWang/">Boyang Wang</a>,
 <a href="https://kmatzen.com/">Kevin Blackburn-Matzen</a>,
 <a href="https://research.adobe.com/person/oindrila-saha/">Oindrila Saha</a>,
-<a href="https://mgadelha.me/">Matheus Gadelha</a>,
-<a href="https://www.cs.virginia.edu/~zc3bp/">Zezhou Cheng</a>
+<a href="https://mgadelha.me/">Matheus Gadelha</a><sup>&dagger;</sup>,
+<a href="https://www.cs.virginia.edu/~zc3bp/">Zezhou Cheng</a><sup>&dagger;</sup>
 </p>
 
 <p align="center">
-<a href="https://arxiv.org/abs/2611.31184"><img src="https://img.shields.io/badge/arXiv-2611.31184-b31b1b?logo=arxiv&logoColor=white"></a>
+<a href="https://arxiv.org/abs/2611.31184"><img src="https://img.shields.io/badge/arXiv-2611.31184-b31b1b?labelColor=f3f3f3&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ijg0IC0yIDgwIDExNS4xMiI%2BPHBhdGggZD0iTTEyNy45OCw1NS42MWwtMzIuNzQsMzguODVjLTEuMjksMS4zNy0yLjA4LDMuNzgtMS4zNiw1LjUuNzUsMS44LDIuNDYsMi45MSw0LjQsMi45MSwxLjA5LDAsMS45OS0uMzgsMy4xNi0xLjU2bDQwLjE5LTQyLjcxYzEuNi0xLjY5LDEuNjItNC4zMy4wNC02LjA0bC0xMy42OCwzLjA1WiIgZmlsbD0iI2FhMTQyZCIvPjxwYXRoIGQ9Ik0xMjcuOTgsNTUuNjFsMzEuMTktMzguMjdjMS40OS0xLjk5LDIuMi0zLjAzLDEuNDktNC43Mi0uNzQtMS43Ny0yLjU5LTMuMTYtNC40OC0zLjE2aDBjLTEuMDYsMC0xLjcyLjA5LTMuMDEsMS4xMWwtMzguNjMsNDEuNzZjLTEuNzIsMS44NC0xLjcxLDQuNy4wMiw2LjUzbDQ3Ljc5LDUxLjA3YzEuMDIsMS4wNSwyLjA1LDEuMTksMy4xNCwxLjE5LDEuOTMsMCwzLjE5LTEuMTQsNC4wMy0yLjgyLjcyLTEuNzMtLjA4LTMuNDQtMS40LTUuMjNsLTQwLjEyLTQ3LjQ2IiBmaWxsPSIjN2M3NDY5Ii8%2BPHBhdGggZD0iTTE0MS42Nyw1Mi41Nkw5NSwyLjEzUzkzLjI5LjA0LDkxLjQ4LDBzLTMuNiwxLjAyLTQuMzQsMi43OWMtLjcsMS42OS0uMiwyLjg4LDEuMzUsNS4xbDQwLjA5LDQ4LjQyIiBmaWxsPSIjYWExNDJkIi8%2BPC9zdmc%2B"></a>
 <a href="https://kiteretsu77.github.io/CodecOPSD_website/"><img src="https://img.shields.io/badge/Project-Website-pink?logo=googlechrome&logoColor=white"></a>
 <a href="https://x.com/BoyangWang7"><img src="https://img.shields.io/badge/Follow-%40BoyangWang7-black?logo=x&logoColor=white"></a>
 <a href="https://github.com/Kiteretsu77/CodecOPSD"><img src="https://img.shields.io/github/stars/Kiteretsu77/CodecOPSD?style=social"></a>
@@ -24,6 +24,11 @@
 <a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Models&message=H3-Image&color=orange"></a>
 <a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Ref2VA&color=1f4e9c"></a>
 <a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Image&color=1f4e9c"></a>
+</p>
+
+<p align="center">
+<a href="https://www.modelscope.cn/models/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/static/v1?label=ModelScope%20Models&message=H3-Ref2VA&color=624aff&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iIzM2Q0VEMCIgZD0iTTAgNy45NjdoMi42Njd2Mi42NjdIMHpNOCAxMC42MzNoMi42NjdWMTMuM0g4eiIvPjxwYXRoIGZpbGw9IiM2MjRBRkYiIGQ9Ik0wIDEwLjYzM2gyLjY2N1YxMy4zSDB6TTIuNjY3IDEzLjNoMi42NjZ2Mi42NjdIOHYyLjY2NkgyLjY2N1YxMy4zek0yLjY2NyA1LjNIOHYyLjY2N0g1LjMzM3YyLjY2NkgyLjY2N1Y1LjN6TTEwLjY2NyAxMy4zaDIuNjY3djIuNjY3aC0yLjY2N3oiLz48cGF0aCBmaWxsPSIjMzZDRUQwIiBkPSJNMjQgNy45NjdoLTIuNjY3djIuNjY3SDI0ek0xNiAxMC42MzNoLTIuNjY3VjEzLjNIMTZ6Ii8%2BPHBhdGggZmlsbD0iIzYyNEFGRiIgZD0iTTI0IDEwLjYzM2gtMi42NjdWMTMuM0gyNHpNMjEuMzMzIDEzLjNoLTIuNjY2djIuNjY3SDE2djIuNjY2aDUuMzMzVjEzLjN6TTIxLjMzMyA1LjNIMTZ2Mi42NjdoMi42Njd2Mi42NjZoMi42NjZWNS4zeiIvPjwvc3ZnPg%3D%3D"></a>
+<a href="https://www.modelscope.cn/models/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=ModelScope%20Models&message=H3-Image&color=624aff&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iIzM2Q0VEMCIgZD0iTTAgNy45NjdoMi42Njd2Mi42NjdIMHpNOCAxMC42MzNoMi42NjdWMTMuM0g4eiIvPjxwYXRoIGZpbGw9IiM2MjRBRkYiIGQ9Ik0wIDEwLjYzM2gyLjY2N1YxMy4zSDB6TTIuNjY3IDEzLjNoMi42NjZ2Mi42NjdIOHYyLjY2NkgyLjY2N1YxMy4zek0yLjY2NyA1LjNIOHYyLjY2N0g1LjMzM3YyLjY2NkgyLjY2N1Y1LjN6TTEwLjY2NyAxMy4zaDIuNjY3djIuNjY3aC0yLjY2N3oiLz48cGF0aCBmaWxsPSIjMzZDRUQwIiBkPSJNMjQgNy45NjdoLTIuNjY3djIuNjY3SDI0ek0xNiAxMC42MzNoLTIuNjY3VjEzLjNIMTZ6Ii8%2BPHBhdGggZmlsbD0iIzYyNEFGRiIgZD0iTTI0IDEwLjYzM2gtMi42NjdWMTMuM0gyNHpNMjEuMzMzIDEzLjNoLTIuNjY2djIuNjY3SDE2djIuNjY2aDUuMzMzVjEzLjN6TTIxLjMzMyA1LjNIMTZ2Mi42NjdoMi42Njd2Mi42NjZoMi42NjZWNS4zeiIvPjwvc3ZnPg%3D%3D"></a>
 </p>
 
 Sequence-wise generators (MiniMax-H3 Ref2VA, MiniMax-H3-Image, Qwen-Image 2.1, FLUX 3 Image Klein) append every
@@ -481,6 +486,12 @@ scripts/
 > **Need more check.** The training code and its guide are still being verified.
 
 Sample training code for 4 GPUs, for MiniMax-H3-Image and MiniMax-H3 Ref2VA: [docs/training.md](docs/training.md).
+
+## <a name="awesome"></a> Awesome Work Using CodecOPSD 🌟
+
+- [tela](https://github.com/sfumato-ai/tela): A C++20/CUDA inference engine for MiniMax-H3. It re-implements codec
+  pruning (H.264 motion vectors and residuals) and runs it with the CodecOPSD-H3-Ref2VA LoRA as an option
+  (`--ref-tokens codec`).
 
 ## <a name="license"></a> License and Citation 📜
 
