@@ -16,6 +16,7 @@ copy of ComfyUI's encode, vlm.py).
   `DropWrapper` as it is, so their results do not change.
 """
 
+import collections
 import inspect
 import logging
 import os
@@ -332,6 +333,24 @@ def codecopsd_info(payload):
     return text_rows, [None if i is None else i.get("keep") for i in infos]
 
 
+_LAYOUT_CACHE = collections.OrderedDict()  # id(CodecOPSD entry) -> (entry, {shape key: pruned layout})
+_LAYOUT_CACHE_SIZE = 8
+
+
+def layout_cache(entry):
+    """The pruned-layout cache of one conditioning's CodecOPSD entry. It lives here, not in the conditioning, so the
+    encode node's output does not change during sampling and other nodes can still save it. The entry is held while
+    cached, so its id cannot be reused by another entry; the least recently used entry is dropped first."""
+    hit = _LAYOUT_CACHE.get(id(entry))
+    if hit is not None and hit[0] is entry:
+        _LAYOUT_CACHE.move_to_end(id(entry))
+        return hit[1]
+    while len(_LAYOUT_CACHE) >= _LAYOUT_CACHE_SIZE:
+        _LAYOUT_CACHE.popitem(last=False)
+    _LAYOUT_CACHE[id(entry)] = (entry, {})
+    return _LAYOUT_CACHE[id(entry)][1]
+
+
 class DropWrapper:
     """DIFFUSION_MODEL wrapper: pruned layout + narrowed condition rows; also times each DiT call."""
 
@@ -355,8 +374,8 @@ class DropWrapper:
             return out
         video_x, audio_x = x[0], x[1]
         lat_t, lat_h, lat_w = video_x.shape[2], (video_x.shape[3] + 1) // 2 * 2, (video_x.shape[4] + 1) // 2 * 2
-        # the pruned layout is cached on the conditioning's own CodecOPSD entry, per shape and keyframe set
-        cache = next(r["codecopsd"] for r in payload["refs"] if r.get("codecopsd") is not None).setdefault("_layouts", {})
+        # the pruned layout is cached per conditioning (its CodecOPSD entry), shape and keyframe set
+        cache = layout_cache(next(r["codecopsd"] for r in payload["refs"] if r.get("codecopsd") is not None))
         kfs = tuple((kf.get("resolved_frame_index"), None if kf.get("latent") is None else tuple(kf["latent"].shape),
                      None if kf.get("audio_latent") is None else tuple(kf["audio_latent"].shape))
                     for kf in payload.get("keyframes") or ())

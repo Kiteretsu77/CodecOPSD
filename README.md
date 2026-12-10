@@ -487,11 +487,15 @@ scripts/
 
 Sample training code for 4 GPUs, for MiniMax-H3-Image and MiniMax-H3 Ref2VA: [docs/training.md](docs/training.md).
 
+<br>
+
 ## <a name="awesome"></a> Awesome Work Using CodecOPSD 🌟
 
 - [tela](https://github.com/sfumato-ai/tela): A C++20/CUDA inference engine for MiniMax-H3. It re-implements codec
   pruning (H.264 motion vectors and residuals) and runs it with the CodecOPSD-H3-Ref2VA LoRA as an option
   (`--ref-tokens codec`).
+
+<br>
 
 ## <a name="license"></a> License and Citation 📜
 

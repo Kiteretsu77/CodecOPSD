@@ -46,8 +46,8 @@ class ImageDropWrapper(patch.DropWrapper):
             return out
         # the latent grid the image model packs: height and width rounded up to the 2 x 2 patch (as model_base does)
         lat_t, lat_h, lat_w = x.shape[2], (x.shape[3] + 1) // 2 * 2, (x.shape[4] + 1) // 2 * 2
-        # the pruned layout is cached on the conditioning's own CodecOPSD entry, per shape
-        cache = next(r["codecopsd"] for r in payload["refs"] if r.get("codecopsd") is not None).setdefault("_layouts", {})
+        # the pruned layout is cached per conditioning (its CodecOPSD entry) and shape
+        cache = patch.layout_cache(next(r["codecopsd"] for r in payload["refs"] if r.get("codecopsd") is not None))
         key = (context.shape[1], lat_t, lat_h, lat_w)
         lay = cache.get(key)
         if lay is None:
