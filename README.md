@@ -20,10 +20,10 @@
 </p>
 
 <p align="center">
-<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Models&message=H3-Ref2VA&color=orange"></a>
-<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Models&message=H3-Image&color=orange"></a>
-<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Ref2VA&color=1f4e9c"></a>
-<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=%F0%9F%A4%97%20HF%20Space&message=H3-Image&color=1f4e9c"></a>
+<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA" title="35,828 all-time downloads"><img src="https://img.shields.io/static/v1?label=HF%20Models&amp;message=H3-Ref2VA%20%C2%B7%2035.8k&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E" alt="H3-Ref2VA: 35.8k all-time downloads on Hugging Face"></a>
+<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image" title="2,932 all-time downloads"><img src="https://img.shields.io/static/v1?label=HF%20Models&amp;message=H3-Image%20%C2%B7%202.9k&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E" alt="H3-Image: 2.9k all-time downloads on Hugging Face"></a>
+<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fspaces%2FHikariDawn%2FCodecOPSD-H3-Ref2VA&amp;query=%24.likes&amp;label=HF%20Space&amp;prefix=H3-Ref2VA%20%C2%B7%20%E2%99%A5%20&amp;color=1f4e9c&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=3600" alt="H3-Ref2VA Demo on Hugging Face Spaces"></a>
+<a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fspaces%2FHikariDawn%2FCodecOPSD-H3-Image&amp;query=%24.likes&amp;label=HF%20Space&amp;prefix=H3-Image%20%C2%B7%20%E2%99%A5%20&amp;color=1f4e9c&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=3600" alt="H3-Image Demo on Hugging Face Spaces"></a>
 </p>
 
 <p align="center">
@@ -514,11 +514,11 @@ Users are responsible for their use of the code, the models, and the generated c
 applicable laws and the licenses above. The authors are not responsible for any misuse.
 
 ```bibtex
-@article{wang2026codecopsd,
-  title   = {On-Policy Codec Distillation for Efficient All-in-One Video Generation},
-  author  = {Wang, Boyang and Blackburn-Matzen, Kevin and Saha, Oindrila and Gadelha, Matheus and Cheng, Zezhou},
-  journal = {arXiv preprint arXiv:2611.31184},
-  year    = {2026}
+@article{wang2026policy,
+  title={On-Policy Codec Distillation for Efficient All-in-One Video Generation},
+  author={Wang, Boyang and Blackburn-Matzen, Kevin and Saha, Oindrila and Gadelha, Matheus and Cheng, Zezhou},
+  journal={arXiv preprint arXiv:2611.31184},
+  year={2026}
 }
 ```
 
