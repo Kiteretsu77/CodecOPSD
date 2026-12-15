@@ -20,8 +20,8 @@
 </p>
 
 <p align="center">
-<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA" title="35,828 all-time downloads"><img src="https://img.shields.io/static/v1?label=HF%20Models&amp;message=H3-Ref2VA%20%C2%B7%2035.8k&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E" alt="H3-Ref2VA: 35.8k all-time downloads on Hugging Face"></a>
-<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image" title="2,932 all-time downloads"><img src="https://img.shields.io/static/v1?label=HF%20Models&amp;message=H3-Image%20%C2%B7%202.9k&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E" alt="H3-Image: 2.9k all-time downloads on Hugging Face"></a>
+<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA" title="All-time downloads on Hugging Face"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2FHikariDawn%2FCodecOPSD-H3-Ref2VA%3Fexpand%255B%255D%3DdownloadsAllTime&amp;query=%24.downloadsAllTime&amp;label=HF%20Models&amp;prefix=H3-Ref2VA%20%C2%B7%20%E2%A4%93%20&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=43200" alt="H3-Ref2VA all-time downloads on Hugging Face"></a>
+<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image" title="All-time downloads on Hugging Face"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2FHikariDawn%2FCodecOPSD-H3-Image%3Fexpand%255B%255D%3DdownloadsAllTime&amp;query=%24.downloadsAllTime&amp;label=HF%20Models&amp;prefix=H3-Image%20%C2%B7%20%E2%A4%93%20&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=43200" alt="H3-Image all-time downloads on Hugging Face"></a>
 <a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fspaces%2FHikariDawn%2FCodecOPSD-H3-Ref2VA&amp;query=%24.likes&amp;label=HF%20Space&amp;prefix=H3-Ref2VA%20%C2%B7%20%E2%99%A5%20&amp;color=1f4e9c&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=3600" alt="H3-Ref2VA Demo on Hugging Face Spaces"></a>
 <a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fspaces%2FHikariDawn%2FCodecOPSD-H3-Image&amp;query=%24.likes&amp;label=HF%20Space&amp;prefix=H3-Image%20%C2%B7%20%E2%99%A5%20&amp;color=1f4e9c&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=3600" alt="H3-Image Demo on Hugging Face Spaces"></a>
 </p>
@@ -489,11 +489,22 @@ Sample training code for 4 GPUs, for MiniMax-H3-Image and MiniMax-H3 Ref2VA: [do
 
 <br>
 
-## <a name="awesome"></a> Awesome Work Using CodecOPSD 🌟
+## <a name="awesome"></a> Awesome Projects Using CodecOPSD 🌟
 
-- [tela](https://github.com/sfumato-ai/tela): A C++20/CUDA inference engine for MiniMax-H3. It re-implements codec
-  pruning (H.264 motion vectors and residuals) and runs it with the CodecOPSD-H3-Ref2VA LoRA as an option
-  (`--ref-tokens codec`).
+- [tela](https://github.com/sfumato-ai/tela) pairs H.264 reference pruning
+  ([`--ref-tokens codec`](https://github.com/sfumato-ai/tela/blob/main/docs/cli.md)) with the
+  [CodecOPSD-H3-Ref2VA LoRA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA) in C++20/CUDA.
+- [DiffSynth-Studio](https://github.com/modelscope/DiffSynth-Studio) provides
+  [standard](https://github.com/modelscope/DiffSynth-Studio/blob/main/examples/minimax_h3/model_inference/MiniMax-H3-CodecOPSD-Ref2VA.py),
+  [low-VRAM](https://github.com/modelscope/DiffSynth-Studio/blob/main/examples/minimax_h3/model_inference_low_vram/MiniMax-H3-CodecOPSD-Ref2VA.py),
+  and [multi-GPU](https://github.com/modelscope/DiffSynth-Studio/blob/main/examples/minimax_h3/model_inference_parallel/MiniMax-H3-CodecOPSD-Ref2VA.py)
+  inference examples for CodecOPSD-H3-Ref2VA.
+- [WanGP](https://github.com/deepbeepmeep/WanGP) lets you set
+  [reference compression](https://github.com/deepbeepmeep/WanGP/blob/main/models/minimax_h3/reference_compression.py)
+  to **On** or **Strong** for MiniMax-H3 Ref2VA.
+- [Maestro](https://github.com/Blizaine/Maestro) prunes image and video references with the
+  [Compress references](https://github.com/Blizaine/Maestro/blob/main/docs/RELEASE_NOTES_V4.6.0.md#try-h3-reference-compression)
+  option in H3 Full.
 
 <br>
 
