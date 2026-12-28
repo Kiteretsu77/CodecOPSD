@@ -49,9 +49,20 @@ ComfyUI's own.
    **Note:** it also $\color{#CF222E}{\boldsymbol{\mathsf{changes\ the\ reference\ resolution}}}$: **reference videos
    at the output size instead of ComfyUI's fixed 768p**, pictures at a short edge of 1024 to 2048.
    `Official setting` switches back ([sizing](#your-own-graph)).
-2. $\color{#1a7f37}{\boldsymbol{\mathsf{CodecOPSD\ LoRA}}}$: our LoRA acts only on the reference (condition) tokens, in
-   the attention and feed-forward layers of the DiT; the noisy video and audio tokens and the VLM tokens are left as
-   they are. It adapts the model to the pruned token pattern.
+2. $\color{#1a7f37}{\boldsymbol{\mathsf{CodecOPSD\ LoRA}}}$: the LoRA adapts the DiT's attention and feed-forward layers to
+   the pruned inputs. New workflows load V1.5. Existing workflows can keep their V1.0 weights.
+
+Use `lora_scope` in **CodecOPSD LoRA** or `--lora-scope` in `run.py` to control which tokens receive the adapter.
+
+| Scope | Effect |
+|:---|:---|
+| `auto` (default) | Read the weight metadata. V1.5 sets `lora_rows=all`. Older weights without that flag use `reference`. |
+| `reference` (V1.0) | Apply the LoRA only to the retained visual reference tokens. |
+| `all` (V1.5) | Apply the LoRA to text, audio, target video, and all retained references. |
+
+For V1.0, select `codecopsd_minimax_h3_ref2va.safetensors` in the node or pass that filename to `--lora-name`.
+Leave the scope at `auto` unless you want to override it for a comparison. Scope changes affect only this
+CodecOPSD adapter. Codec pruning and other LoRAs keep their own settings.
 
 <img src="assets/readme/workflow_detail.png" width="100%" alt="The CodecOPSD_anime_karate_flex6 workflow in ComfyUI">
 
@@ -65,7 +76,7 @@ ComfyUI's own.
 | `vlm.py` | node 1: our copy of ComfyUI's MiniMax H3 VLM encode, with the VLM drop and bfloat16 compute built in |
 | `vae_encode.py` | node 1: our copy of ComfyUI's reference VAE encode (H3 video VAE and TAEH3) |
 | `h3_helpers.py` | node 1: helper functions copied from ComfyUI's MiniMax H3 node |
-| `patch.py` | node 2: the LoRA on the reference rows and the token drop |
+| `patch.py` | node 2: LoRA scope and token pruning |
 | `save_video.py` | Save Video (fast), used by Extra Acceleration: GPU hardware video encoding where the card supports it |
 | `codecopsd_lib/` | the CodecOPSD code the nodes need (codec pruning, configs), copied unchanged from `src/codecopsd/` |
 | `web/codecopsd.js` | red title bars on the two nodes |
@@ -124,7 +135,7 @@ cd "$COMFYUI/custom_nodes/ComfyUI-CodecOPSD" && python -m pip install -r require
 | minimax_h3_audio_vae_fp32.safetensors | 0.6 GB | models/vae | [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) |
 | pika_h3_flex_ref2va_comfy_bf16.safetensors (6 steps) | 2.0 GB | models/loras | [Pika-Labs/Pika-H3-Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex/blob/main/comfy/loras/pika_h3_flex_ref2va_comfy_bf16.safetensors) |
 | pika_h3_flex_turbo_4step_ref2va.safetensors (optional, 4 steps) | 3.9 GB | models/loras | [Pika-Labs/Pika-H3-Flex-Turbo-LoRA](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/blob/main/pika_h3_flex_turbo_4step_ref2va.safetensors) |
-| codecopsd_minimax_h3_ref2va.safetensors | 2.6 GB | models/loras | [HikariDawn/CodecOPSD-H3-Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/main/codecopsd_minimax_h3_ref2va.safetensors) |
+| codecopsd_minimax_h3_ref2va_v1.5.safetensors | 2.6 GB | models/loras | [HikariDawn/CodecOPSD-H3-Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA/blob/main/codecopsd_minimax_h3_ref2va_v1.5.safetensors) |
 
 **For Extra Acceleration** ([below](#extra-accelerated-version)), two more files, 3.6 GB:
 
@@ -152,7 +163,7 @@ hf download Comfy-Org/MiniMax-H3 \
   text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors \
   vae/minimax_h3_video_vae_fp16.safetensors \
   vae/minimax_h3_audio_vae_fp32.safetensors --local-dir .
-hf download HikariDawn/CodecOPSD-H3-Ref2VA codecopsd_minimax_h3_ref2va.safetensors --local-dir loras
+hf download HikariDawn/CodecOPSD-H3-Ref2VA codecopsd_minimax_h3_ref2va_v1.5.safetensors --local-dir loras
 curl -L -o loras/pika_h3_flex_ref2va_comfy_bf16.safetensors \
   https://huggingface.co/Pika-Labs/Pika-H3-Flex/resolve/main/comfy/loras/pika_h3_flex_ref2va_comfy_bf16.safetensors
 

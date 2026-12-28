@@ -1,0 +1,72 @@
+# Run from the repository root. Paths are relative to that directory.
+# Run scripts/download_training_weights.py with this YAML to fill missing files at these paths.
+models:
+  base: models/MiniMax-H3-Ref2VA
+  pika: models/Pika-H3-Flex/ref2va/adapter.safetensors
+  vlm: models/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors
+  anyflow: models/H3-Ref2VA-33B/AnyFlow2-H3-Ref2VA-33B-4step.pt  # Only for multi-teacher runs.
+
+data:
+  samples: dataset/ref2va_dataset
+  revisions: null          # Optional replacements keyed by case ID.
+  validation: null         # Optional manifest of four held-out cases.
+
+run:
+  output: outputs/train/minimax_h3_ref2va
+  resume: false            # Restore state.pt from this output directory.
+  init_lora: null          # Optional V1.0 adapter for a fresh run.
+  check_data: false        # Verify data and the batch plan on CPU, then exit.
+  workers: 1               # DataLoader workers per GPU.
+  max_updates: null        # Optional cap for this invocation within the total budget.
+
+distributed:
+  gpus: 8                  # 4 or 8 visible GPUs on one node.
+  fsdp: true               # FSDP2 when true. DDP needs a full model per GPU.
+  reshard_after_forward: true  # Reshard transformer blocks between forward and backward.
+batch:
+  per_gpu: 1
+  gradient_accumulation: auto  # Global batch 8. Use 1 on eight GPUs or 2 on four.
+balance_batches: auto      # Regroup by estimated cost on eight GPUs.
+seed: 42
+updates: 3000
+save_every: 200  # Save a numbered LoRA every 200 updates.
+save_latest_every_seconds: 3600
+
+lora:
+  rank: 128
+  alpha: 128
+  targets: [attn.to_q, attn.to_k, attn.to_v, attn.to_out.0, ff.net.0.proj, ff.net.2]
+  rows: all  # Text, audio, target video and retained reference tokens.
+
+codecopsd:
+  multi_teacher: false
+  vlm_drop: true
+  vlm_picture_scale: 0.25  # Video references reuse the DiT mask.
+  audio: generate
+  audio_reference: true
+  audio_loss_weight: 1.0
+  # Interpolate the priority floor by output area, then take the larger
+  # of that share and the codec threshold drop for each reference video.
+  video_drop:
+    low: 0.66
+    high: 0.70
+    low_area: 399360    # 480 x 832
+    high_area: 1032192  # 768 x 1344
+    select: max
+
+optimizer:
+  lr: 1.0e-5
+  warmup: 40
+  decay_steps: 180
+  floor: 1.0e-6
+  weight_decay: 0.0
+  eps: 1.0e-8
+  betas: [0.9, 0.999]
+  max_grad_norm: 1.0
+
+memory:
+  gradient_checkpointing: true
+  chunk_size: 4096
+  chunk_above: 24576
+  host_above: 40000
+  host_blocks: 30

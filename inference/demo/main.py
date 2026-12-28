@@ -9,13 +9,14 @@ root picks the page).
 """
 
 import argparse
+import hashlib
 import threading
 from pathlib import Path
 
-from codecopsd.download import ensure, lora_path, model_dir
+from codecopsd.download import REF2VA_V1, ensure, lora_path, model_dir
 
 from ..hardware import announce, vlm_files_gb
-from ..load import MODELS, vlm_notice, vlm_source
+from ..load import MODELS, add_lora_scope_argument, vlm_notice, vlm_source
 from . import state
 from .cache import example_rows, request_key, upgrade_stored_refs, warm_light
 from .pipelines import load, preload
@@ -54,6 +55,16 @@ class NoTransformStreams:
         return await self.app(scope, receive, sending)
 
 
+def video_cache(args):
+    """Keep V1.0 gallery results separate from other weights and scope overrides."""
+    path = Path(args.lora).resolve()
+    if not path.is_file():
+        return "no-adapter"
+    info = path.stat()
+    key = f"{path}:{info.st_size}:{info.st_mtime_ns}:{args.lora_scope}"
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
 def main(page):
     """Run the demo page `page`: dict(model ("minimax_h3_ref2va", "minimax_h3_ref2va_extreme" or "minimax_h3_image"), title (browser tab),
     heading (one line under the summary), sizes and frames (video pages), size (a fixed output size), examples (the
@@ -64,7 +75,10 @@ def main(page):
     p = argparse.ArgumentParser(description=page["doc"], formatter_class=argparse.RawDescriptionHelpFormatter)
     folder = MODELS[name]["release"]  # the extreme page reads the same release folder and LoRA as the video page
     p.add_argument("--model", default=str(model_dir(folder)), help=f"the released {folder} folder")
-    p.add_argument("--lora", default=str(lora_path(name)), help="the CodecOPSD LoRA")
+    default_lora = lora_path(name)
+    p.add_argument("--lora", default=str(default_lora), help="the CodecOPSD LoRA")
+    if name in VIDEO_MODELS:
+        add_lora_scope_argument(p)
     if name == "minimax_h3_ref2va":
         p.add_argument("--sampler", choices=["pika", "base"], default=None,
                        help="pika (default, 6 calls) or base (the released 49 calls); README: Acceleration")
@@ -94,6 +108,12 @@ def main(page):
     p.add_argument("--fill-cache", action="store_true", help="compute the missing example results in the background "
                    "while the demo runs (requests wait for the example in progress)")
     args = state.ARGS = p.parse_args()
+    args.default_lora = name not in VIDEO_MODELS or Path(args.lora).resolve() == default_lora.resolve()
+    # The bundled student clips were generated with V1.0 on reference tokens only.
+    args.legacy_gallery = name not in VIDEO_MODELS or (
+        args.lora_scope != "all" and Path(args.lora).is_file()
+        and Path(args.lora).resolve() == lora_path(name, filename=REF2VA_V1).resolve()
+    )
     if not args.links:  # the "Demos:" row: our two online demos, the one of this page's model highlighted (as on the Spaces)
         me = {"minimax_h3_ref2va": "H3 Ref2VA", "minimax_h3_image": "H3 Image"}.get(name)
         args.links = ",".join(f"{k}=self" if k == me else f"{k}={url}" for k, url in (
@@ -111,9 +131,12 @@ def main(page):
             if extreme:
                 extreme.ensure(args)
             else:
-                ensure([name], results=True, bf16_vlm=args.text_encoder == "bf16")
+                ensure([name], results=args.legacy_gallery, bf16_vlm=args.text_encoder == "bf16",
+                       lora=args.default_lora)
         except Exception as e:  # e.g. no network: run with what is there
             print(f"[download] failed ({e!r}); continuing with the files already present", flush=True)
+    if not args.legacy_gallery:
+        args.video_cache = video_cache(args)
     # the VLM: the downloaded FP8 copy, else a saved FP8 VLM, else the bf16 release converted at load (load.vlm_source)
     vlm = vlm_source(args.text_encoder)
     args.vlm_fp8, args.stream_blocks, args.plan, args.pin_vlm = vlm["path"], 0, None, True

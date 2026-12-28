@@ -109,6 +109,13 @@ def _resident(module):
     return not hasattr(module, "_hf_hook") and next(module.parameters()).device.type == "cuda"
 
 
+def _condition_lora_start(model, start, enabled):
+    """Select adapter rows independently of the reference boundary used for the noise schedule."""
+    if not enabled:
+        return None
+    return 0 if getattr(model, "condition_lora_all_rows", False) else start
+
+
 def vlm_prompt_embeds(text_encoder, processor, token_ids, vision_inputs, text_encoder_layer, device, dtype):
     """The text encoder's `hidden_states[text_encoder_layer]`, as diffusers' MiniMax-H3 text encoder step computes it,
     without keeping the hidden state of every layer: the input of decoder layer `text_encoder_layer` is taken by a hook
@@ -211,8 +218,8 @@ def stage_times(timings):
 class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
     r"""MiniMax-H3 reference-to-video (pictures and videos as references) with a CodecOPSD student condition LoRA.
 
-    The CodecOPSD student is a LoRA on the reference rows of the released Ref2VA transformer, distilled on-policy from the
-    released model on only the reference tokens codec pruning keeps. Without a LoRA (or with `prune=False` and the
+    The CodecOPSD student uses a LoRA on all tokens (V1.5) or only the retained visual references (V1.0).
+    Both versions prune redundant visual reference tokens. Without a LoRA (or with `prune=False` and the
     LoRA off) the pipeline is the released model with silent audio rows (the teacher). Sampling: a step-distilled
     version of the released base by default (`samplers.py`: Pika H3 Flex, 6 calls), on which the LoRA runs unchanged;
     `sampler="base"` is the released 49-call grid.
@@ -291,10 +298,14 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         pipe.sampler = sampler
         return pipe
 
-    def load_condition_lora(self, path_or_repo_id, weight_name=None):
+    def load_condition_lora(self, path_or_repo_id, weight_name=None, *, lora_scope="auto"):
         """Load a CodecOPSD student LoRA (local .safetensors or `weight_name` in a Hub repo): tensors
         `transformer_blocks.{i}.{module}.lora_{A,B}.weight`, metadata `lora_alpha` and `gazer` ("codec"). A Hub
-        repository is fetched once per process (`codecopsd.download.lora_from_hub`)."""
+        repository is fetched once per process (`codecopsd.download.lora_from_hub`). Ref2VA `lora_scope="auto"`
+        uses all packed tokens for adapters marked `lora_rows=all` and only reference tokens otherwise.
+        Use `"reference"` or `"all"` to override the scope without changing pruning or the sampler."""
+        if lora_scope not in ("auto", "reference", "all"):
+            raise ValueError(f"lora_scope must be 'auto', 'reference' or 'all', got {lora_scope!r}")
         if os.path.isfile(path_or_repo_id):
             path = path_or_repo_id
         else:
@@ -302,6 +313,9 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         with safe_open(path, framework="pt") as f:
             self.condition_lora_metadata = f.metadata()
         self.transformer.load_condition_lora(load_file(path), float(self.condition_lora_metadata["lora_alpha"]))
+        if lora_scope == "auto":
+            lora_scope = self.condition_lora_metadata.get("lora_rows", "reference")
+        self.transformer.condition_lora_all_rows = lora_scope == "all"
 
     def enable_model_cpu_offload(self, gpu_id=None, device="cuda"):
         """Diffusers' model offload (one model on the GPU at a time). The transformer's AdaLN projections (26 GB,
@@ -573,7 +587,8 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         if vlm_keeps is None:
             return vlm_prompt_embeds(*args, device=device, dtype=torch.bfloat16), torch.tensor(tags), None
         keeps = vlm_keeps() if callable(vlm_keeps) else vlm_keeps
-        vision_keep = vision_token_keep(references, keeps, vision, self.processor, MINIMAX_H3_FPS, CONFIG["vlm_video_fps"])
+        visual = [ref for ref in references if ref.kind != "audio"]
+        vision_keep = vision_token_keep(visual, keeps, vision, self.processor, MINIMAX_H3_FPS, CONFIG["vlm_video_fps"])
         with drop_vision_rows(self.text_encoder, vision_keep) as kept:
             embeds = vlm_prompt_embeds(*args, device=device, dtype=torch.bfloat16)
         return embeds, torch.tensor(tags), kept["rows"]
@@ -591,20 +606,21 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         return rows, torch.cat(reference_rows)
 
     @staticmethod
-    def layout(text_tags, kinds, latents, shape, num_frames, keep=None, text_keep=None):
-        """The packed layout `[text | target audio | target video | kept reference rows]` of one sample.
+    def layout(text_tags, kinds, latents, shape, num_frames, keep=None, text_keep=None, *, audio_latents=()):
+        """Pack text, reference audio, target audio, target video, and the kept visual reference rows.
 
         Rotary positions, modality tags and the media clock are those of the released packing (diffusers
         `build_ref2va_packed_sequence`, order `[text | references | audio | video]`); only the physical order differs,
         and dropped reference rows (`keep`, bool per dense reference row) and dropped text rows (`text_keep`, bool per
         row of the full presentation: the student's VLM drop) are left out without moving the others. `text_tags`: the
-        tags of the full presentation. `kinds`: "image" / "video" per reference. Returns the transformer's layout
-        arguments plus `start` (the first reference row) and the number of text and audio rows.
+        tags of the full presentation. `kinds` preserves the order of image, video and standalone audio references.
+        Returns the transformer's layout arguments, the start of the visual references, and the audio row counts.
         """
         device = latents[0].device
         build = MiniMaxH3Ref2VAPrepareLayoutStep.build_ref2va_packed_sequence
-        positions, tags, video_idx, audio_idx, text_idx, num_ref, _ = build(
-            text_tags, [SimpleNamespace(kind=k, has_audio=False) for k in kinds], latents, [], shape[2], shape[3],
+        descriptors = [SimpleNamespace(kind=kind, has_audio=kind == "audio") for kind in kinds]
+        positions, tags, video_idx, audio_idx, text_idx, num_ref, num_audio_ref = build(
+            text_tags, descriptors, latents, audio_latents, shape[2], shape[3],
             shape[4], audio_latent_num_frames(num_frames), (1, 2, 2), MINIMAX_H3_AUDIO_CHANNELS, MINIMAX_H3_AUDIO_TAG,
             MINIMAX_H3_VIDEO_TAG,
         )
@@ -612,13 +628,16 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         text_idx = text_idx if text_keep is None else text_idx[text_keep.cpu()]
         order = torch.cat([text_idx, audio_idx, video_idx[num_ref:], ref_idx])
         num_text, num_audio = len(text_idx), len(audio_idx)
-        return dict(
+        result = dict(
             position_ids=positions[order].to(device), token_tags=tags[order].to(device),
             text_indices=torch.arange(num_text, device=device),
             audio_indices=torch.arange(num_text, num_text + num_audio, device=device),
             video_indices=torch.arange(num_text + num_audio, len(order), device=device),
-            start=len(order) - len(ref_idx), num_text=num_text, num_audio=num_audio,
+            start=len(order) - len(ref_idx), num_text=num_text, num_audio=num_audio - num_audio_ref,
         )
+        if num_audio_ref:
+            result["num_audio_reference"] = num_audio_ref
+        return result
 
     @staticmethod
     def velocity(transformer, rows, reference_rows, text, layout, t, lora=True):
@@ -631,12 +650,13 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         row_t[start:] = REFERENCE_T
         kwargs = {k: v for k, v in layout.items() if k not in ("start", "num_text", "num_audio")}
         timestep, timestep_indices = torch.unique(row_t, sorted=True, return_inverse=True)
-        channels = getattr(transformer, "module", transformer).config.audio_in_channels
+        model = getattr(transformer, "module", transformer)
+        channels = model.config.audio_in_channels
         audio = torch.zeros(1, num_audio, channels, device=rows.device)
         out = transformer(
             hidden_states=torch.cat([rows, reference_rows])[None], audio_hidden_states=audio,
             encoder_hidden_states=text, timestep=timestep, timestep_indices=timestep_indices,
-            reference_start=start if lora else None, return_dict=False, **kwargs,
+            reference_start=_condition_lora_start(model, start, lora), return_dict=False, **kwargs,
         )
         return out[0][0, :n]
 
@@ -657,7 +677,7 @@ class MiniMaxH3CodecOPSDPipeline(DiffusionPipeline):
         output_type: str = "np",
         return_dict: bool = True,
     ):
-        r"""Generate one video (its audio rows silent, as the CodecOPSD LoRA was trained).
+        r"""Generate one video with silent audio rows.
 
         Args:
             prompt: the text prompt; refer to the references as `<Picture i>` / `<Video k>` (numbered per modality).

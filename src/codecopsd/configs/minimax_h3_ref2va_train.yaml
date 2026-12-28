@@ -39,7 +39,7 @@ optimizer:                   # AdamW on the LoRA only (our runs used 8-bit AdamW
 batch:
   per_gpu: 1                 # one packed sample per GPU (lengths differ per sample)
   gradient_accumulation: 2   # our runs: 7 GPUs x 1 x 2 = 14 samples per update
-updates: 3000                # the released student: 3,000 updates of 14 samples (docs/training.md); ablations 1,000
+updates: 3000                # The original student used 3,000 updates of 14 samples. Ablations used 1,000 updates.
 save_every: 100              # updates
 seed: 42                     # data order, rollout noise and k
 

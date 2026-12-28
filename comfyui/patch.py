@@ -1,12 +1,12 @@
 """CodecOPSD inside ComfyUI's MiniMax-H3 DiT, per model instance, without editing ComfyUI (the VLM side is our own
 copy of ComfyUI's encode, vlm.py).
 
-- `CodecOPSDLoRA`: our ref-row LoRA (a model of its own for ComfyUI's model management, see `RefRowLoRA`). Each of
+- `CodecOPSDLoRA`: our LoRA (a model of its own for ComfyUI's model management, see `RefRowLoRA`). Each of
   the 50 DiT blocks is replaced (patches_replace "dit" / "double_block")
-  by the same block maths with the LoRA added on the reference rows only (layout segments "ref_img"). ComfyUI's
+  by the same block maths with the LoRA added on all rows or only on reference rows ("ref_img"). ComfyUI's
   fused `qkv_proj` takes three LoRA slices; its `fc1` is stored [gate; value], so the up rows of our ff.net.0 LoRA
   ([value; gate], diffusers) are swapped; `fc2` runs through `linear_input_act` (INT8 kernel, no forward hooks), so
-  its LoRA input is the SwiGLU of the reference rows, computed here.
+  its LoRA input is the SwiGLU of the selected rows, computed here.
 - `drop_wrapper`: a DIFFUSION_MODEL wrapper that swaps in a packed layout holding only the kept reference tokens
   (and, with the VLM drop, the kept text rows), every kept row at its original rotary position, and narrows
   `_cond_video_rows` to the same rows for the duration of the call.
@@ -145,7 +145,7 @@ def ref_spans(layout):
 
 
 def _attention(attn, x, rope_freqs, to, spans, lw, lm):
-    """ComfyUI's `Attention.forward` with the LoRA on the reference rows of qkv and out."""
+    """ComfyUI's `Attention.forward` with the LoRA on the selected rows of qkv and out."""
     s = x.shape[0]
     inner = attn.heads * attn.head_dim
     qkv = attn.qkv_proj(x)
@@ -185,13 +185,13 @@ def _attention(attn, x, rope_freqs, to, spans, lw, lm):
 
 
 def _mlp(mlp, h, spans, lw, lm):
-    """ComfyUI's `MLP.forward` with the LoRA on the reference rows of fc1 and fc2."""
+    """ComfyUI's `MLP.forward` with the LoRA on the selected rows of fc1 and fc2."""
     h1 = mlp.fc1(h)
     if "fc1_down" in lm:
         for a, b in spans:
             h1[a:b] += _lora(h[a:b], lw["fc1_down"], lw["fc1_up"], lm["fc1_down"])
     acts = []
-    if "fc2_down" in lm:  # the SwiGLU input of fc2 on the reference rows ([gate; value], as linear_input_act)
+    if "fc2_down" in lm:  # the SwiGLU input of fc2 on the selected rows ([gate; value], as linear_input_act)
         for a, b in spans:
             gate, value = h1[a:b].chunk(2, dim=-1)
             acts.append(F.silu(gate).mul_(value))
@@ -203,10 +203,11 @@ def _mlp(mlp, h, spans, lw, lm):
 
 
 class BlockPatch:
-    """patches_replace entry of one DiT block: `DiTBlock.forward` with the ref-row LoRA. `models()` hands the LoRA's
+    """patches_replace entry of one DiT block: `DiTBlock.forward` with the scoped LoRA. `models()` hands the LoRA's
     ModelPatcher to ComfyUI's model management (loaded and counted with the DiT)."""
 
-    def __init__(self, lora, patcher, index):
+    def __init__(self, lora, patcher, index, *, all_rows=False):
+        self.all_rows = all_rows
         self.lora, self.patcher, self.index = lora, patcher, index
 
     def models(self):
@@ -217,7 +218,7 @@ class BlockPatch:
 
     def __call__(self, args, extra):
         x, layout = args["img"], args["layout"]
-        spans = ref_spans(layout)
+        spans = [(0, x.shape[0])] if self.all_rows else ref_spans(layout)
         lm = self.lora.meta[self.index] if spans else {}
         if not lm:
             return extra["original_block"](args)

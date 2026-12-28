@@ -26,6 +26,19 @@ TEXT_ENCODERS = {"bf16": None, "fp8": "fp8", "fp8-storage": "bf16"}  # --text-en
 RESIDENT_GB = 150  # --offload auto: every model stays on a GPU of this size or more (B200), else one at a time
 
 
+def add_lora_scope_argument(parser):
+    """Shared by the Ref2VA command lines and demos."""
+    parser.add_argument("--lora-scope", choices=("auto", "reference", "all"), default="auto",
+                        help="CodecOPSD LoRA scope: auto (default) reads the weights, reference applies only to "
+                             "kept reference tokens (V1.0), all applies to every packed token (V1.5)")
+
+
+def load_ref2va_lora(pipe, lora, weight_name, scope):
+    pipe.load_condition_lora(lora, weight_name, lora_scope=scope)
+    effective = "all" if pipe.transformer.condition_lora_all_rows else "reference"
+    print(f"CodecOPSD LoRA scope: {effective} (requested {scope})", flush=True)
+
+
 def vlm_source(text_encoder="fp8", vlm_fp8=None):
     """Where the text encoder (VLM) of a run comes from: dict(kind, path). `text_encoder` "bf16" (a key of
     TEXT_ENCODERS): kind "bf16", the release as it is. Else the FP8 VLM already converted, so that the 66 GB bf16
@@ -72,7 +85,7 @@ def vlm_notice(source, offload, pin_vlm=True, prefix="", pin_rule=""):
 
 
 def build_pipeline(name, folder, lora=None, lora_weight_name=None, text_encoder="fp8", sampler=None,
-                   sampler_weights=None, shared_text_encoder=None, text_encoder_path=None):
+                   sampler_weights=None, shared_text_encoder=None, text_encoder_path=None, lora_scope="auto"):
     """The pipeline of `name` (a key of MODELS) in CPU memory: the release in `folder`, the CodecOPSD LoRA `lora` when
     given (a .safetensors file, or a Hub repo id with `lora_weight_name`), AdaLN as per-timestep tables.
     `text_encoder`: a key of TEXT_ENCODERS; `sampler` / `sampler_weights`: the Ref2VA sampler and its weights (None:
@@ -92,7 +105,10 @@ def build_pipeline(name, folder, lora=None, lora_weight_name=None, text_encoder=
                                                           sampler_weights=sampler_weights,
                                                           text_encoder_path=text_encoder_path, **kwargs)
     if lora:
-        pipe.load_condition_lora(lora, lora_weight_name)
+        if name == "minimax_h3_image":
+            pipe.load_condition_lora(lora, lora_weight_name)
+        else:
+            load_ref2va_lora(pipe, lora, lora_weight_name, lora_scope)
     if hasattr(pipe.transformer, "table_adaln"):
         pipe.transformer.table_adaln()  # AdaLN as per-timestep tables, weights in CPU memory: 24 GB less GPU memory, exact
     return pipe

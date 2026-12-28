@@ -75,12 +75,15 @@ REPOS = {
                                                "98f87ad983dbcd6a956b6623308626b2245b5098",
                                                ["Ref2VA/text_encoder/*", "LICENSE", "NOTICE"]),
 }
+REF2VA_V1 = "codecopsd_minimax_h3_ref2va.safetensors"
+REF2VA_V15 = "codecopsd_minimax_h3_ref2va_v1.5.safetensors"
+
 # model: (folders it reads, its CodecOPSD LoRA file). The extreme path with its default transformer (`--dit pih3`):
 # Comfy-Org's INT8 file and pi-H3 in place of the released Ref2VA transformer, with the same LoRA, text encoder and VAE
 # (its other transformers: inference/extreme/dits.py `ensure`).
 NEEDS = {
-    "minimax_h3_ref2va": (["MiniMax-H3-Ref2VA", "Pika-H3-Flex"], "codecopsd_minimax_h3_ref2va.safetensors"),
-    EXTREME: (["MiniMax-H3-Ref2VA", "MiniMax-H3-Comfy-Org", "pi-H3"], "codecopsd_minimax_h3_ref2va.safetensors"),
+    "minimax_h3_ref2va": (["MiniMax-H3-Ref2VA", "Pika-H3-Flex"], REF2VA_V15),
+    EXTREME: (["MiniMax-H3-Ref2VA", "MiniMax-H3-Comfy-Org", "pi-H3"], REF2VA_V15),
     "minimax_h3_image": (["MiniMax-H3-Image"], "codecopsd_minimax_h3_image.safetensors"),
 }
 # model: {folder: patterns of REPOS it does not read} (the extreme path: the 62 GB released Ref2VA transformer)
@@ -97,7 +100,8 @@ TENSORS = {"pi-H3": ("MiniMax-H3-Pruned", "pruned_fl2va_tensors.safetensors",
 # The CodecOPSD LoRAs: their file under models/ -> (Hugging Face repository, pinned revision). Each repository also
 # holds the example archive of its model under assets/.
 LORA_REPOS = {
-    "codecopsd_minimax_h3_ref2va.safetensors": ("HikariDawn/CodecOPSD-H3-Ref2VA", "d93fbaa59fc918a99f6a714a50d65ec1555a08ec"),
+    REF2VA_V15: ("HikariDawn/CodecOPSD-H3-Ref2VA", "c2b05dab44d17fa61c2d47e20b8b4490aec1a329"),
+    REF2VA_V1: ("HikariDawn/CodecOPSD-H3-Ref2VA", "d93fbaa59fc918a99f6a714a50d65ec1555a08ec"),
     "codecopsd_minimax_h3_image.safetensors": ("HikariDawn/CodecOPSD-H3-Image", "4cb7e0fbc5532ba209a0a5826b297955f8e78136"),
 }
 
@@ -121,9 +125,9 @@ def model_dir(folder):
     return old if not new.exists() and old.is_dir() else new
 
 
-def lora_path(name):
+def lora_path(name, *, filename=None):
     """models/<LoRA file>, or weights/<LoRA file> when only that exists (older layout)."""
-    file = NEEDS[name][1]
+    file = filename or NEEDS[name][1]
     new, old = MODELS_DIR / file, ROOT / "weights" / file
     return old if not new.exists() and old.is_file() else new
 
@@ -323,6 +327,8 @@ def lora_from_hub(repo, weight_name):
     time in this process, the cached file without any request after that."""
     from huggingface_hub import hf_hub_download
 
+    if weight_name is None and repo == LORA_REPOS[REF2VA_V15][0]:
+        weight_name = REF2VA_V15
     if repo in _FROM_HUB:
         try:
             return hf_hub_download(repo, weight_name, local_files_only=True)
@@ -435,7 +441,7 @@ def ensure_examples(names=None, results=False, dry_run=False):
     return out
 
 
-def ensure(names, examples=True, dry_run=False, results=False, bf16_vlm=False):
+def ensure(names, examples=True, dry_run=False, results=False, bf16_vlm=False, *, lora=True):
     """Everything `names` (keys of NEEDS) read: the FP8 VLM first (`ensure_vlm_fp8`), model folders, LoRAs, the
     example media and, with `results`, the demo's stored example results. The bf16 text encoder of the releases
     (text_encoder/, 66 GB) is downloaded only with `bf16_vlm` (a run that reads the bf16 VLM) or when no FP8 VLM can
@@ -449,7 +455,8 @@ def ensure(names, examples=True, dry_run=False, results=False, bf16_vlm=False):
             ensure_folder(folder, dry_run, skip)
             if folder in TENSORS:  # tensors of another repo this folder's weights need (pi-H3's base)
                 ensure_tensors(folder, dry_run)
-        ensure_lora(name, dry_run)
+        if lora:
+            ensure_lora(name, dry_run)
     if examples:
         ensure_examples(names, results, dry_run)
 

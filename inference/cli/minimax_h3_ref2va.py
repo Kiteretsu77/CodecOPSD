@@ -11,7 +11,7 @@ Generate one video with MiniMax-H3 (reference to video) + a CodecOPSD student Lo
 
 `generate.py` fills in --model and --lora from models/ (give them to use other files). References are plain RGB
 pictures (.png / .jpg / .webp) and videos, given in the order the prompt numbers them (`<Picture 1>`, `<Picture 2>`,
-... and `<Video 1>`, ...). Without `--lora` the teacher runs (MiniMax-H3 as released), with every reference token.
+... and `<Video 1>`, ...). Use `--mode baseline` for the teacher with every reference token and no student LoRA.
 Sampling: `--sampler` (default from src/codecopsd/configs/minimax_h3_ref2va.yaml), a few-step version of the base or the
 released 49-call grid (`--sampler base`, the paper's numbers). On a 12 to 48 GB GPU: `generate.py
 minimax_h3_ref2va_extreme` (the extreme path). `--stats` prints where the seconds went.
@@ -34,7 +34,7 @@ from codecopsd.configs import load
 from codecopsd.pipelines.minimax_h3_ref2va import load_reference, map_references, stage_times
 
 from ..hardware import announce, cap_gpu_memory, vlm_files_gb
-from ..load import RESIDENT_GB, build_pipeline, place, vlm_notice, vlm_source
+from ..load import RESIDENT_GB, add_lora_scope_argument, build_pipeline, place, vlm_notice, vlm_source
 from ..utils import drop_line, memory_line, save_masks, track_drop
 
 
@@ -63,6 +63,7 @@ def main(argv=None):
     p.add_argument("--model", required=True, help="the released MiniMax-H3 folder (README: Downloads)")
     p.add_argument("--lora", default=None, help="CodecOPSD student LoRA (.safetensors), or a Hub repo id + --lora-weight-name")
     p.add_argument("--lora-weight-name", default=None)
+    add_lora_scope_argument(p)
     prompt = p.add_mutually_exclusive_group(required=True)
     prompt.add_argument("--prompt")
     prompt.add_argument("--prompt-file")
@@ -135,7 +136,7 @@ def main(argv=None):
     vlm_notice(vlm, args.offload)
     references = map_references(load_reference, args.reference)  # one thread per reference
     pipe = build_pipeline("minimax_h3_ref2va", args.model, args.lora, args.lora_weight_name, args.text_encoder,
-                          args.sampler, args.sampler_weights, text_encoder_path=vlm["path"])
+                          args.sampler, args.sampler_weights, text_encoder_path=vlm["path"], lora_scope=args.lora_scope)
     place(pipe, args.offload, 0, args.text_encoder_device)
     args.attention = set_attention(pipe, args.attention)
     counts = track_drop(pipe)

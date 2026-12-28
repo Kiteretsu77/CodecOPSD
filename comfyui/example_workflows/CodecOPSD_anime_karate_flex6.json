@@ -1132,11 +1132,11 @@
     "Node name for S&R": "CodecOPSDLoRA"
    },
    "widgets_values": [
-    "codecopsd_minimax_h3_ref2va.safetensors",
+    "codecopsd_minimax_h3_ref2va_v1.5.safetensors",
     1
    ],
    "widgets_values_named": {
-    "lora_name": "codecopsd_minimax_h3_ref2va.safetensors",
+    "lora_name": "codecopsd_minimax_h3_ref2va_v1.5.safetensors",
     "strength": 1
    },
    "color": "#b91c1c",

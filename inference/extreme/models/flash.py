@@ -5,7 +5,7 @@ Authors: Boyang Wang, Kevin Blackburn-Matzen, Oindrila Saha, Matheus Gadelha, Ze
 Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
 HyperFlow H3 Flash (Video Rebirth's compressed, few-step MiniMax-H3 Ref2VA transformer, `hyperflow_flash/`) with the
-CodecOPSD condition LoRA on the reference rows."""
+CodecOPSD condition LoRA on the selected rows."""
 
 import torch
 
@@ -31,7 +31,7 @@ def int8_gemm_choice(capability):
 
 
 class H3FlashCodecOPSDTransformer3DModel(ConditionLoRAMixin, HyperFlowH3FlashTransformer3DModel):
-    r"""HyperFlow H3 Flash (Ref2VA) that runs a CodecOPSD condition LoRA on the reference rows.
+    r"""HyperFlow H3 Flash (Ref2VA) that runs a CodecOPSD condition LoRA on the selected rows.
 
     The CodecOPSD LoRA was trained on the released MiniMax-H3 and is used as it is: it wraps the same projections of every
     block Flash keeps (bf16 low-rank, INT8 or bf16 dense linears alike) and skips block 9, which Flash removed (290 of

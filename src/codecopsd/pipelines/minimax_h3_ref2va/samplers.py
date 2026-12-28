@@ -5,7 +5,7 @@ Authors: Boyang Wang, Kevin Blackburn-Matzen, Oindrila Saha, Matheus Gadelha, Ze
 Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
 Few-step sampler for MiniMax-H3 (reference to video). The released base runs 49 transformer calls; a published
-step-distilled version of it runs 6, and the CodecOPSD student LoRA runs on it unchanged (it was trained on the base):
+step-distilled version runs 6. V1.5 uses the same six steps during training.
 
 - "pika": Pika H3 Flex (`Pika-Labs/Pika-H3-Flex`, file `ref2va/adapter.safetensors`): a rank-128 LoRA on every row of the
   released Ref2VA transformer. 6 calls on the knots 1000 / 750 / 500 / 250 / 100 / 40 / 0 (sigma x 1000 before the
@@ -13,7 +13,7 @@ step-distilled version of it runs 6, and the CodecOPSD student LoRA runs on it u
   `MiniMaxH3Scheduler(stochastic_sampling=True)`, as diffusers' `PikaH3FlexModularPipeline` samples it).
 
 It keeps the CodecOPSD layout and conditioning (silent clean audio rows, references at t = 0.999); an outside LoRA acts
-on every row, the CodecOPSD LoRA on the reference rows only.
+on every row, while the CodecOPSD LoRA uses its own token scope.
 """
 
 from types import SimpleNamespace

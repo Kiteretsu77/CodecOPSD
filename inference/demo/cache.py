@@ -42,12 +42,15 @@ def page_examples(name):
 def folder_of(name, ex=None):
     """The folder under CACHE that the page of `name` reads example `ex`'s stored results from (`ex` None: its own
     folder): <name>, or on the extreme page the folder its rule picks (inference/extreme/demo.py `cache_name`)."""
-    return state.EXTREME.cache_name(name, ex) if state.EXTREME is not None else name
+    return state.EXTREME.cache_name(name, ex) if state.EXTREME is not None else own_folder(name)
 
 
 def own_folder(name):
     """The folder under CACHE where the page of `name` stores its own example results."""
-    return state.EXTREME.own_cache(name) if state.EXTREME is not None else name
+    if state.EXTREME is not None:
+        return state.EXTREME.own_cache(name)
+    key = getattr(state.ARGS, "video_cache", None)
+    return f"{name}_{key}" if key else name
 
 
 # Every result of a request with the inputs of a bundled example is stored under assets/examples/cache/<model>/<example>/
@@ -345,7 +348,7 @@ def gallery_items(name, rows):
 
 def warm_light(models):
     """Make the light copies of every bundled example in the background, so that the first clicks are light too."""
-    folders = lambda name: state.EXTREME.cache_names(name) if state.EXTREME is not None else [name]  # noqa: E731
+    folders = lambda name: state.EXTREME.cache_names(name) if state.EXTREME is not None else [own_folder(name)]  # noqa: E731
     for name in models:  # first the moving thumbnails of the gallery (small), shown from the next page load on
         for d in sorted(d for folder in folders(name) for d in (CACHE / folder).glob("*")):
             if d.is_dir():

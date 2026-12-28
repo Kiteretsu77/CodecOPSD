@@ -48,4 +48,5 @@ tmp/
 # Gradio (share-link certificate)
 .gradio/
 
-
+# Private local training datasets
+dataset/

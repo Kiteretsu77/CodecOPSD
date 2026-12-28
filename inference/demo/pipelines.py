@@ -32,7 +32,8 @@ def build_pipe(name, text_encoder=None):
     else:
         pipe = build_pipeline(name, args.model, lora, text_encoder=args.text_encoder,
                               sampler=getattr(args, "sampler", None), shared_text_encoder=text_encoder,
-                              text_encoder_path=getattr(args, "vlm_fp8", None))  # an FP8 VLM folder (main.py)
+                              text_encoder_path=getattr(args, "vlm_fp8", None),
+                              lora_scope=getattr(args, "lora_scope", "auto"))
     time_forward(pipe.transformer)  # before any offload hook, so that moving weights is not counted
     backend = set_attention(pipe, "auto")  # cudnn on Hopper / Blackwell, sdpa on older GPUs
     if state.EXTREME is not None:  # SageAttention2 (--sage2)

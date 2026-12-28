@@ -7,7 +7,7 @@
   own copies of ComfyUI's, run on the modules the stock loaders return. The keep masks ride inside the conditioning
   (each "minimax_refs" block), so no extra link is needed. A reference video is ComfyUI's own Load Video output (VIDEO,
   decoded here the app's way) or any IMAGE frames.
-- "CodecOPSD LoRA" (MODEL -> MODEL) applies our LoRA to the reference rows only and drops the tokens the masks drop.
+- "CodecOPSD LoRA" (MODEL -> MODEL) applies our LoRA to the selected rows and drops the tokens the masks drop.
 - "Save Video (fast)" (node id FastSaveVideoCodecOPSD) writes the same MP4 as ComfyUI's Save Video, faster
   (save_video.py: YUV conversion on the GPU, NVENC when the GPU has it, else libx264 at a faster preset).
 """
@@ -255,36 +255,45 @@ class CodecOPSDLoRA(io.ComfyNode):
             node_id="CodecOPSDLoRA",
             display_name="CodecOPSD LoRA",
             category="model/patch/minimax",
-            description="Our CodecOPSD H3 Ref2VA LoRA on the reference rows only, plus the codec token drop of the "
+            description="CodecOPSD H3 Ref2VA LoRA and the codec token drop of the "
                         "MiniMax H3 Reference to Video with CodecOPSD node. Place it after other LoRAs (e.g. "
                         "Pika-H3-Flex).",
             inputs=[
                 io.Model.Input("model"),
                 io.Combo.Input("lora_name", options=folder_paths.get_filename_list("loras"),
-                               default="codecopsd_minimax_h3_ref2va.safetensors"),
+                               default="codecopsd_minimax_h3_ref2va_v1.5.safetensors"),
                 io.Float.Input("strength", default=1.0, min=0.0, max=2.0, step=0.01),
                 io.Boolean.Input("sage_attention", default=False, optional=True,
                                  tooltip="on (the Extra Acceleration workflow): the DiT attention runs with SageAttention when "
                                          "the sageattention package is installed (RTX 30 series or newer), for this "
                                          "model only, without --use-sage-attention\noff (default): ComfyUI's own "
                                          "attention setting"),
+                io.Combo.Input("lora_scope", options=["auto", "reference", "all"], default="auto", optional=True,
+                               tooltip="auto reads the weights (V1.5: all tokens, V1.0: reference tokens only). "
+                                       "Choose reference or all to override."),
             ],
             outputs=[io.Model.Output()],
         )
 
     @classmethod
-    def execute(cls, model, lora_name, strength=1.0, sage_attention=False) -> io.NodeOutput:
+    def execute(cls, model, lora_name, strength=1.0, sage_attention=False, lora_scope="auto") -> io.NodeOutput:
         path = folder_paths.get_full_path_or_raise("loras", lora_name)
         dm = model.model.diffusion_model
         if not hasattr(dm, "blocks") or type(dm).__name__ != "MiniMaxH3Model":
             raise ValueError("CodecOPSD LoRA needs a MiniMax-H3 Ref2VA diffusion model")
         lora, patcher, meta = _load_lora(path, strength, len(dm.blocks))
+        if lora_scope == "auto":
+            lora_scope = "all" if meta.get("lora_rows") == "all" else "reference"
+        if lora_scope not in ("reference", "all"):
+            raise ValueError(f"Unknown CodecOPSD LoRA scope: {lora_scope!r}")
         m = model.clone()
         wrapper = patch.SageDropWrapper() if sage_attention else patch.DropWrapper()
         m.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, "codecopsd", wrapper)
         for i in range(len(dm.blocks)):
-            m.set_model_patch_replace(patch.BlockPatch(lora, patcher, i), "dit", "double_block", i)
-        glue.log_stage({"stage": "lora", "file": lora_name, "gazer": meta.get("gazer"), "vlm_drop": meta.get("vlm_drop"),
+            block = patch.BlockPatch(lora, patcher, i, all_rows=lora_scope == "all")
+            m.set_model_patch_replace(block, "dit", "double_block", i)
+        glue.log_stage({"stage": "lora", "file": lora_name, "lora_scope": lora_scope,
+                        "gazer": meta.get("gazer"), "vlm_drop": meta.get("vlm_drop"),
                         "blocks": len(lora.blocks), "bf16_mib": round(lora.bytes() / 2**20, 1),
                         "patcher": type(patcher).__name__, "sage_attention": sage_attention})
         return io.NodeOutput(m)

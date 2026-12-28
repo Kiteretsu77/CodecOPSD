@@ -12,8 +12,8 @@ Sol-H3-VAE (NVIDIA, huggingface.co/Efficient-Large-Model/Sol-H3-VAE; weights und
 is the released 36-block H3 ViT decoder cut to 24 blocks and distilled to decode a whole clip in one pass with local
 attention. Read here from Comfy-Org's fp16 copy (`SOL_REPO`, `SOL_FILE`, pinned `SOL_REVISION`; the same decoder cast
 to fp16), downloaded on first use into models/Sol-H3-VAE/ (`weights`); a base-model file like the release's own. The
-decoder below is plain PyTorch for that architecture (no compile, no extra package; fp16 and PyTorch SDPA, so any RTX
-30, 40 or 50 GPU), checked against NVIDIA's reference engine (mean |diff| 0.22 / 255 on one clip):
+decoder below uses PyTorch SDPA and fp16 linears, with optional CUDA kernels in sol_kernels.py for RGB output.
+The eager implementation was checked against NVIDIA's reference engine (mean |diff| 0.22 / 255 on one clip):
   * every latent voxel is one token; 16 x 16-token spatial windows over 5-latent temporal windows; odd layers shift the
     windows by half a spatial window and by 2 latents in time (clipped at the borders, not cyclic);
   * each native 5-latent block (one 17-frame encoder clip) has 5 global rows (4 learned register tokens + 1 zero
@@ -32,7 +32,9 @@ page-lock in place.
 to it.
 """
 
+import logging
 import math
+import os
 import time
 
 import torch
@@ -202,7 +204,31 @@ class SolH3Decoder(nn.Module):
         return F.rms_norm(x, (x.shape[-1],), w, self.eps)
 
     @torch.no_grad()
-    def forward(self, z):
+    def forward(self, z, *, rgb=False):
+        # Keep the ordinary raw-pixel contract and all existing module/offload hooks.
+        if not rgb:
+            return self._decode(z)
+        if (z.is_cuda and z.shape[0] == 1 and z.shape[2] > 1 and self.dim == 2048
+                and self.heads == 32 and self.dim_head == 64 and self.rot_half == 24
+                and self.patch_size == 16 and self.patch_size_t == 4 and self.out_channels == 3
+                and self.frames_to_trim == 3 and self.eps == 1e-5
+                and self.x_embedder.weight.dtype == torch.float16
+                and torch.version.hip is None and hasattr(torch, "compile")
+                and not getattr(self, "_fast_disabled", False) and os.getenv("CODECOPSD_SOL_FAST", "1") != "0"):
+            try:
+                from . import sol_kernels
+                with torch.cuda.device(z.device):
+                    return self._decode(z, sol_kernels)
+            except torch.cuda.OutOfMemoryError:
+                raise
+            except (ImportError, RuntimeError, AttributeError, OSError, TypeError) as exc:
+                self._fast_disabled = True
+                logging.warning("SOL fast path unavailable, using eager decode: %s", exc)
+        raw = self._decode(z)
+        return (raw * raw.new_tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1, 1)
+                + raw.new_tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1, 1))
+
+    def _decode(self, z, fast=None):
         if z.shape[0] != 1:
             return torch.cat([self(z[i:i + 1]) for i in range(z.shape[0])])
         still = z.shape[2] == 1
@@ -225,16 +251,24 @@ class SolH3Decoder(nn.Module):
             par = geo["parity"][li % 2]
             for c in range(0, R, ROW_CHUNK):
                 sl = slice(c, c + ROW_CHUNK)
-                qkv = blk.to_qkv(self._rms(x[sl], blk.norm1).to(dt)).view(-1, heads, 3, dh)
                 cos, sin = par["cos"][sl], par["sin"][sl]
-                q[sl] = self._qk(qkv[:, :, 0], cos, sin).to(dt)
-                k[sl] = self._qk(qkv[:, :, 1], cos, sin).to(dt)
-                v[sl] = qkv[:, :, 2]
+                if fast is not None:
+                    qkv = fast.project(x[sl], blk.norm1, blk.to_qkv.weight, blk.to_qkv.bias)
+                    fast.pack(qkv, cos, sin, q[sl], k[sl], v[sl])
+                else:
+                    qkv = blk.to_qkv(self._rms(x[sl], blk.norm1).to(dt)).view(-1, heads, 3, dh)
+                    q[sl] = self._qk(qkv[:, :, 0], cos, sin).to(dt)
+                    k[sl] = self._qk(qkv[:, :, 1], cos, sin).to(dt)
+                    v[sl] = qkv[:, :, 2]
                 del qkv
             for qi, ki in par["windows"] + geo["global"]:
                 attn[qi.reshape(-1)] = self._attend(q[qi], k[ki], v[ki]).reshape(-1, D)
             for c in range(0, R, ROW_CHUNK):
                 sl = slice(c, c + ROW_CHUNK)
+                if fast is not None:
+                    x[sl] = fast.tail(x[sl], attn[sl], blk.to_out.weight, blk.to_out.bias, blk.scale1,
+                                      blk.norm2, blk.w1.weight, blk.w1.bias, blk.w2.weight, blk.w2.bias, blk.scale2)
+                    continue
                 xc = x[sl]
                 xc += blk.to_out(attn[sl]).float() * blk.scale1
                 gate, val = blk.w1(self._rms(xc, blk.norm2).to(dt)).chunk(2, -1)
@@ -243,13 +277,22 @@ class SolH3Decoder(nn.Module):
         del q, k, v, attn
         p, pt, tb = self.patch_size, self.patch_size_t, self.block
         outs = []
+        if fast is not None:
+            frames = T * pt - self.frames_to_trim * geo["nb"]
+            output = x.new_empty(1, self.out_channels, frames, H * p, W * p)
         for b in range(geo["nb"]):
             t_lo, t_hi = b * tb, min(b * tb + tb, T)
             h = self.norm_out(x[t_lo * H * W:t_hi * H * W]).to(dt)
+            if fast is not None:
+                fast.write_rgb(self.proj_out(h), output, b * (tb * pt - self.frames_to_trim),
+                               (t_hi - t_lo) * pt - self.frames_to_trim, H, W)
+                continue
             y = self.proj_out(h).float().view(1, t_hi - t_lo, H, W, self.out_channels, pt, p, p)
             y = y.permute(0, 4, 1, 5, 2, 6, 3, 7).reshape(1, self.out_channels, (t_hi - t_lo) * pt, H * p, W * p)
             outs.append(y[:, :, self.frames_to_trim:])
         del x
+        if fast is not None:
+            return output
         out = torch.cat(outs, 2)
         return out[:, :, :1] if still else out
 
@@ -286,10 +329,15 @@ class SolVAE(nn.Module):
     def encode(self, x, return_dict=True):
         raise RuntimeError("the Sol VAE stand-in encodes with TAEH3 only (`taeh3.use_taeh3_encoder`)")
 
-    def decode(self, z, return_dict=True):
+    def decode_rgb(self, z):
+        """Return float32 NCTHW pixels before clipping."""
+        # Go through decode so the app can count expected calls before its module hook fires.
+        return self.decode(z, return_dict=False, rgb=True)[0]
+
+    def decode(self, z, return_dict=True, *, rgb=False):
         from diffusers.models.autoencoders.vae import DecoderOutput
 
-        video = self.decoder(z)
+        video = self.decoder(z, rgb=True) if rgb else self.decoder(z)
         return DecoderOutput(sample=video) if return_dict else (video,)
 
 

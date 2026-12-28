@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="552" viewBox="0 0 1280 552" role="img" aria-labelledby="name description">
+  <title id="name">DanceOPD-style supervision at one Pika state</title>
+  <desc id="description">The student runs two steps without gradients. At step 3 the teacher uses full references and the student uses pruned references at the same noisy video and audio state. Only the student LoRA receives gradients from the two velocity losses. The training rollout skips steps 4 to 6.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; text-anchor: middle; fill: #192f45; font-size: 23px }
+      .label { font-weight: 700; font-size: 25px }
+      .body { font-size: 21px; fill: #466077 }
+      .blue { fill: #125cbd }
+      .teal { fill: #086d5e }
+      .skip { fill: #78899c }
+      .line { fill: none; stroke: #445c72; stroke-width: 3; stroke-linejoin: round; marker-end: url(#dark) }
+      .branch { fill: none; stroke: #1664c4; stroke-width: 3.5; stroke-linejoin: round; marker-end: url(#blue) }
+    </style>
+    <marker id="dark" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto"><path fill="#445c72" d="M1 1 8 4.5 1 8Z"/></marker>
+    <marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="#1664c4" d="M1 1 7 4 1 7Z"/></marker>
+    <g id="tokens">
+      <rect x="0" width="17" height="27" rx="3" fill="#805db2"/>
+      <rect x="20" width="17" height="27" rx="3" fill="#805db2"/>
+      <rect x="40" width="17" height="27" rx="3" fill="#148576"/>
+      <rect x="60" width="17" height="27" rx="3" fill="#148576"/>
+      <rect x="80" width="17" height="27" rx="3" fill="#148576"/>
+      <rect x="100" width="17" height="27" rx="3" fill="#d78a30"/>
+      <rect x="120" width="17" height="27" rx="3" fill="#d78a30"/>
+    </g>
+  </defs>
+
+  <rect width="1280" height="552" rx="16" fill="#fff"/>
+  <g id="rollout">
+    <text x="327" y="43" class="label">Student rollout</text>
+    <text x="640" y="43" class="label blue">Supervise one state</text>
+    <text x="999" y="43" class="label skip">Skip remaining steps</text>
+    <text x="85" y="112">Noise</text>
+    <path class="line" d="M132 104H204"/>
+    <path class="line" d="M269 104H399"/>
+    <path class="line" d="M464 104H594"/>
+    <circle cx="237" cy="104" r="27" fill="#edf3f9" stroke="#506a80" stroke-width="2"/>
+    <circle cx="432" cy="104" r="27" fill="#edf3f9" stroke="#506a80" stroke-width="2"/>
+    <text x="237" y="113" class="label">1</text>
+    <text x="432" y="113" class="label">2</text>
+    <text x="330" y="163" class="body">No gradients</text>
+    <path d="M681 104H1173" stroke="#a7b6c6" stroke-width="2.6" stroke-dasharray="7 8"/>
+    <g fill="#f4f7fa" stroke="#a7b6c6" stroke-width="2" stroke-dasharray="5 4">
+      <circle cx="831" cy="104" r="27"/>
+      <circle cx="1002" cy="104" r="27"/>
+      <circle cx="1173" cy="104" r="27"/>
+    </g>
+    <text x="831" y="113" class="label skip">4</text>
+    <text x="1002" y="113" class="label skip">5</text>
+    <text x="1173" y="113" class="label skip">6</text>
+    <circle cx="640" cy="104" r="38" fill="#e1eeff"/>
+    <circle cx="640" cy="104" r="30" fill="#145fbd"/>
+    <text x="640" y="114" style="font-size:30px;font-weight:700;fill:white">3</text>
+  </g>
+
+  <g id="same-state">
+    <path d="M640 134V177" stroke="#1664c4" stroke-width="3.5"/>
+    <rect x="466" y="173" width="348" height="50" rx="25" fill="#e7f1ff"/>
+    <text x="640" y="206" class="blue" font-weight="bold">Same noisy video and audio</text>
+    <path class="branch" d="M466 198H375V250"/>
+    <path class="branch" d="M814 198H905V250"/>
+  </g>
+  <g id="reference-tokens">
+    <text x="109" y="280" class="body">Full references</text>
+    <use href="#tokens" x="41" y="300"/>
+    <path class="line" d="M190 314H231"/>
+    <text x="1170" y="280" class="body">Pruned references</text>
+    <use href="#tokens" x="1102" y="300"/>
+    <g fill="#fff" stroke="#bdcad7" stroke-width="1.6" stroke-dasharray="4 3">
+      <rect x="1122" y="300" width="17" height="27" rx="3"/>
+      <rect x="1162" y="300" width="17" height="27" rx="3"/>
+      <rect x="1222" y="300" width="17" height="27" rx="3"/>
+    </g>
+    <path class="line" d="M1090 314H1049"/>
+  </g>
+  <g id="predictions">
+    <rect x="236" y="255" width="278" height="108" rx="13" fill="#f3f6fa" stroke="#8398ae" stroke-width="2"/>
+    <text x="375" y="301" class="label">Frozen teacher</text>
+    <text x="375" y="334" class="body">Student LoRA off</text>
+    <rect x="766" y="255" width="278" height="108" rx="13" fill="#e9f7f2" stroke="#13826e" stroke-width="2.5"/>
+    <text x="905" y="301" class="label teal">Student</text>
+    <text x="905" y="334" class="body teal">LoRA on all tokens</text>
+    <path class="line" d="M375 363V429H461"/>
+    <path class="line" d="M905 363V429H819"/>
+    <text x="265" y="414" class="body">Target velocities</text>
+    <text x="1034" y="414" class="body">Predicted velocities</text>
+  </g>
+  <g id="update">
+    <rect x="466" y="387" width="348" height="83" rx="12" fill="#f1f6fe" stroke="#4074b9" stroke-width="2"/>
+    <text x="640" y="422" class="label">Velocity loss</text>
+    <text x="640" y="452" class="body">Video MSE + audio MSE</text>
+    <path class="branch" d="M640 470V512H1183V382H1000V363"/>
+    <rect x="712" y="490" width="404" height="45" fill="#fff"/>
+    <text x="914" y="520" class="label blue">Update only the student LoRA</text>
+  </g>
+</svg>

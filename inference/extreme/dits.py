@@ -114,7 +114,7 @@ def transformer_config(folder):
     return dict(MiniMaxH3CodecOPSDTransformer3DModel.load_config(folder, subfolder="transformer_ref"))
 
 
-def ensure(dit=DEFAULT_DIT, examples=True, dry_run=False, bf16_vlm=False):
+def ensure(dit=DEFAULT_DIT, examples=True, dry_run=False, bf16_vlm=False, *, lora=True):
     """What `--dit` reads, as `codecopsd.download.ensure` does it for the other models: the FP8 VLM first, the
     MiniMax-H3 folder without its transformer (and without its bf16 VLM when the FP8 one is there), the folders of
     `FOLDERS[dit]` (with pi-H3's base tensors, `codecopsd.download.TENSORS`), the CodecOPSD LoRA and the example media.
@@ -126,7 +126,8 @@ def ensure(dit=DEFAULT_DIT, examples=True, dry_run=False, bf16_vlm=False):
         download.ensure_folder(folder, dry_run)
         if folder in download.TENSORS:
             download.ensure_tensors(folder, dry_run)
-    download.ensure_lora(EXTREME, dry_run)
+    if lora:
+        download.ensure_lora(EXTREME, dry_run)
     if examples:
         download.ensure_examples([EXTREME], False, dry_run)
 
@@ -206,7 +207,7 @@ def vae_parts(vae_encoder="taeh3", vae_decoder="sol", download_weights=True):
 
 def build_pipeline(dit, folder, lora=None, lora_weight_name=None, text_encoder="fp8", text_encoder_path=None,
                    pika_mode="unmerged", merged=None, comfy=None, flash=None, vae_encoder="taeh3", vae_decoder="sol",
-                   download_weights=True, fused=True, prefix=""):
+                   download_weights=True, fused=True, prefix="", lora_scope="auto"):
     """The extreme pipeline of `dit` (`pipeline.ExtremeRef2VAPipeline`) in CPU memory: the released MiniMax-H3 folder
     `folder` without its transformer; the VAE parts of `vae_parts`; the transformer: for "pih3" / "pika" the Comfy-Org
     INT8 DiT (`comfy`) with pi-H3's adapter, or with Pika H3 Flex `pika_mode` (`merged`: the merged file); for
@@ -216,7 +217,7 @@ def build_pipeline(dit, folder, lora=None, lora_weight_name=None, text_encoder="
     eager PyTorch on the GPU before use; `--fused off`: eager PyTorch). `text_encoder`: a key of
     `inference.load.TEXT_ENCODERS`; `text_encoder_path`: an FP8 VLM folder. Prints one line naming the DiT and one
     naming the VAE parts."""
-    from inference.load import TEXT_ENCODERS
+    from inference.load import TEXT_ENCODERS, load_ref2va_lora
 
     from .pipeline import ExtremeRef2VAPipeline
 
@@ -258,7 +259,7 @@ def build_pipeline(dit, folder, lora=None, lora_weight_name=None, text_encoder="
                 f"{what}, {STEPS[dit]} steps")
     print(f"{prefix}DiT (--dit {dit}): {note}", flush=True)
     if lora:
-        pipe.load_condition_lora(lora, lora_weight_name)
+        load_ref2va_lora(pipe, lora, lora_weight_name, lora_scope)
     if taeh3 is not None:
         from .taeh3 import use_taeh3_encoder
         use_taeh3_encoder(pipe, taeh3)

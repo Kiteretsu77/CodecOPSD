@@ -41,7 +41,7 @@ from codecopsd.attention import BACKENDS, set_attention
 from codecopsd.pipelines.minimax_h3_ref2va import load_reference, map_references, stage_times
 
 from ..extreme import dits, plans
-from ..load import vlm_source
+from ..load import add_lora_scope_argument, vlm_source
 from ..utils import drop_line, save_masks, track_drop
 from .minimax_h3_ref2va import codec_overrides
 
@@ -70,6 +70,7 @@ def main(argv=None):
     p.add_argument("--model", required=True, help="the released MiniMax-H3 folder (its VAE, text encoder and processor)")
     p.add_argument("--lora", default=None, help="CodecOPSD student LoRA (.safetensors), or a Hub repo id + --lora-weight-name")
     p.add_argument("--lora-weight-name", default=None)
+    add_lora_scope_argument(p)
     prompt = p.add_mutually_exclusive_group(required=True)
     prompt.add_argument("--prompt")
     prompt.add_argument("--prompt-file")
@@ -156,7 +157,7 @@ def main(argv=None):
                         "inference/extreme/models/fused_block.py); off: eager PyTorch")
     p.add_argument("--audio", choices=["off", "on"], default="off",
                    help="on: also generate the soundtrack (32 kHz stereo, muxed into --out as AAC); off: silent audio "
-                        "rows, as the CodecOPSD LoRA was trained (default)")
+                        "rows (default). V1.5 supports joint audio and video generation")
     p.add_argument("--save-masks", default=None,
                    help="save the codec pruning masks (bool, True = token kept, one array per reference) to this .npz")
     p.add_argument("--stats", action="store_true", help="print where the seconds went, stage by stage")
@@ -175,7 +176,7 @@ def main(argv=None):
     references = map_references(load_reference, args.reference)  # one thread per reference
     pipe = dits.build_pipeline(args.dit, args.model, args.lora, args.lora_weight_name, args.text_encoder, vlm["path"],
                                args.pika, args.pika_merged, args.comfy_dit, args.flash_weights, args.vae_encoder,
-                               args.vae_decoder, fused=args.fused == "on")
+                               args.vae_decoder, fused=args.fused == "on", lora_scope=args.lora_scope)
     plans.place(pipe, run)
     args.attention = set_attention(pipe, args.attention)
     sage = False

@@ -32,7 +32,7 @@ from codecopsd.models import text_encoder_to_fp8
 from codecopsd.models.fp8_linear import load_fp8_text_encoder
 from codecopsd.pipelines.minimax_h3_ref2va import MiniMaxH3CodecOPSDPipeline, MiniMaxH3CodecOPSDPipelineOutput
 from codecopsd.pipelines.minimax_h3_ref2va.pipeline_minimax_h3_ref2va import (
-    CONFIG, PIXEL_MEAN, PIXEL_STD, REFERENCE_T, _resident,
+    CONFIG, PIXEL_MEAN, PIXEL_STD, REFERENCE_T, _condition_lora_start, _resident,
 )
 from codecopsd.stats import Clock
 
@@ -163,12 +163,13 @@ class ExtremeRef2VAPipeline(MiniMaxH3CodecOPSDPipeline):
             pairs, timestep_indices = torch.unique(torch.stack([row_t, row_r], 1), dim=0, sorted=True,
                                                    return_inverse=True)
             timestep, kwargs["endpoint_timestep"] = pairs[:, 0].contiguous(), pairs[:, 1].contiguous()
-        channels = getattr(transformer, "module", transformer).config.audio_in_channels
+        model = getattr(transformer, "module", transformer)
+        channels = model.config.audio_in_channels
         audio = audio_rows[None] if sound else torch.zeros(1, num_audio, channels, device=rows.device)
         out = transformer(
             hidden_states=torch.cat([rows, reference_rows])[None], audio_hidden_states=audio,
             encoder_hidden_states=text, timestep=timestep, timestep_indices=timestep_indices,
-            reference_start=start if lora else None, return_dict=False, **kwargs,
+            reference_start=_condition_lora_start(model, start, lora), return_dict=False, **kwargs,
         )
         return (out[0][0, :n], out[1][0]) if sound else out[0][0, :n]
 
@@ -202,8 +203,7 @@ class ExtremeRef2VAPipeline(MiniMaxH3CodecOPSDPipeline):
                 `samplers.audio_generator`, so the video noise of a seed stays the same) and step down the audio
                 scheduler's schedule (shift 3) next to the video, in the same transformer calls (the rows are in every
                 call anyway; off, they are silent and clean). The output then also holds `audio` (float32 [2, samples],
-                or the audio rows for "latent") and `sampling_rate`. The CodecOPSD LoRA was trained with silent audio
-                rows (off, the default, is what it was trained for).
+                or the audio rows for "latent") and `sampling_rate`. Audio is off by default. V1.5 was trained on both video and audio.
 
         The other arguments: `MiniMaxH3CodecOPSDPipeline.__call__`.
 
@@ -324,11 +324,16 @@ class ExtremeRef2VAPipeline(MiniMaxH3CodecOPSDPipeline):
             with self._stage("VAE decode"):
                 mean = torch.tensor(self.vae.config.latents_mean, device=device).view(1, -1, 1, 1, 1)
                 std = torch.tensor(self.vae.config.latents_std, device=device).view(1, -1, 1, 1, 1)
-                video = self.vae.decode(video * std + mean, return_dict=False)[0].float()
+                decode_rgb = getattr(self.vae, "decode_rgb", None)
+                if decode_rgb is not None:
+                    video = decode_rgb(video * std + mean)
+                else:
+                    video = self.vae.decode(video * std + mean, return_dict=False)[0].float()
             with self._stage("frames to the CPU"):
-                video = video * torch.tensor(PIXEL_STD, device=device).view(1, -1, 1, 1, 1) + torch.tensor(
-                    PIXEL_MEAN, device=device
-                ).view(1, -1, 1, 1, 1)
+                if decode_rgb is None:
+                    video = video * torch.tensor(PIXEL_STD, device=device).view(1, -1, 1, 1, 1) + torch.tensor(
+                        PIXEL_MEAN, device=device
+                    ).view(1, -1, 1, 1, 1)
                 video = self.video_processor.postprocess_video(video.clamp(0, 1), output_type=output_type)
         soundtrack = sampling_rate = None
         if audio_rows is not None:

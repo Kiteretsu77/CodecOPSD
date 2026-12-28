@@ -4,7 +4,7 @@ Authors: Boyang Wang, Kevin Blackburn-Matzen, Oindrila Saha, Matheus Gadelha, Ze
 
 Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
-The transformers of the extreme path, each with the CodecOPSD condition LoRA on the reference rows:
+The transformers of the extreme path, each with the CodecOPSD condition LoRA on the selected rows:
 
     int8_dit.py        the full MiniMax-H3 Ref2VA DiT read from Comfy-Org's pruned INT8 ConvRot file, with pi-H3 or
                        Pika H3 Flex (`--dit pih3`, `--dit pika`)

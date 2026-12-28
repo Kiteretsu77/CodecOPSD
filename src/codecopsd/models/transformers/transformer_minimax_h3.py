@@ -4,23 +4,20 @@ Authors: Boyang Wang, Kevin Blackburn-Matzen, Oindrila Saha, Matheus Gadelha, Ze
 
 Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
-MiniMax-H3 and MiniMax-H3-Image transformers with a condition LoRA that acts only on the reference rows of the packed
-sequence."""
+MiniMax-H3 and MiniMax-H3-Image transformers with a condition LoRA on selected rows of the packed sequence."""
 
 import torch
 import torch.nn.functional as F
 from diffusers import MiniMaxH3ImageTransformer2DModel, MiniMaxH3Transformer3DModel
 from torch import nn
 
-# Projections of every block that carry the condition LoRA; in the last block the reference rows only feed the keys and
-# values of the generated rows, so only those two carry it.
+# V1.5 uses all six projections in every block. Reference-only adapters need only keys and values in the last block.
 LORA_TARGETS = ("attn.to_q", "attn.to_k", "attn.to_v", "attn.to_out.0", "ff.net.0.proj", "ff.net.2")
 LAST_BLOCK_TARGETS = ("attn.to_k", "attn.to_v")
 
 
 class ReferenceRowLoRALinear(nn.Module):
-    """A linear layer plus a LoRA applied only to the rows `rows.start : rows.end` (the reference rows; end None = to the
-    last row)."""
+    """A linear layer plus a LoRA applied to `rows.start : rows.end`. A start of zero includes every token."""
 
     def __init__(self, base, down, up, scale, rows):
         super().__init__()
@@ -149,8 +146,7 @@ def _has_module(model, name):
 
 class ConditionLoRAMixin:
     """The CodecOPSD condition LoRA of a MiniMax-H3 transformer: `forward(..., reference_start=i, reference_end=j)` applies
-    it to rows `i:j` (the reference rows; j None = to the last row); without `reference_start` the transformer is the
-    released one."""
+    it to rows `i:j`. A start of zero and no end select all rows. Omitting the start disables the adapter."""
 
     def _wrap(self, name, down, up, alpha):
         parent, child = name.rsplit(".", 1)
@@ -171,7 +167,13 @@ class ConditionLoRAMixin:
         """Wrap every projection named in `state_dict` (`transformer_blocks.{i}.{module}.lora_{A,B}.weight`), frozen,
         in `lora_dtype()`. Projections this transformer does not have (a block a compressed transformer removed) are
         skipped; their number is left in `self.skipped_lora`. Returns the number of wrapped projections."""
-        self._lora_rows = getattr(self, "_lora_rows", _Rows())
+        # Restore the base projections before reading their dtype or switching to a smaller adapter.
+        if hasattr(self, "_lora_rows"):
+            for name, layer in list(self.named_modules()):
+                if isinstance(layer, ReferenceRowLoRALinear) and layer.rows is self._lora_rows:
+                    self.set_submodule(name, layer.base)
+        self._lora_rows = _Rows()
+        self.condition_lora_all_rows = False
         names = sorted({key.rsplit(".lora_", 1)[0] for key in state_dict})
         present = [name for name in names if _has_module(self, name)]
         dtype = self.lora_dtype() if present else None
@@ -215,7 +217,7 @@ class ConditionLoRAMixin:
 
 
 class MiniMaxH3CodecOPSDTransformer3DModel(ConditionLoRAMixin, MiniMaxH3Transformer3DModel):
-    r"""MiniMax-H3 (Ref2VA) transformer that runs a CodecOPSD condition LoRA on the reference rows.
+    r"""MiniMax-H3 (Ref2VA) transformer with a condition LoRA on all tokens or only the retained references.
 
     The packed sequence is laid out as `[text | target audio | target video | references]` (rotary positions carry the
     real layout, so the order changes nothing else); the LoRA acts on rows `reference_start:`.

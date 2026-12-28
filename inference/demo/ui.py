@@ -218,10 +218,9 @@ def video_page(demo):
                                        value="480 x 832" if "480 x 832" in sizes else sizes[0],
                                        label="Output, height x width", interactive=len(sizes) > 1)
                     if state.EXTREME is not None:  # the Audio switch: the extreme page only
-                        audio = gr.Checkbox(False, label="Audio: generate the soundtrack with the video (off: silent, "
-                                            "as the CodecOPSD LoRA was trained; on: same speed, a slightly different "
-                                            "video)")
-                    else:  # the standard page: silent audio rows, as the CodecOPSD LoRA was trained
+                        audio = gr.Checkbox(False, label="Audio: generate the soundtrack with the video "
+                                            "(off: silent, on: the video may also change)")
+                    else:  # the standard page uses silent audio rows
                         audio = gr.State(False)
                 with gr.Row():  # the length, a minor choice, on the second row
                     # the page's lengths plus every length a bundled example runs at (e.g. the 73 frames of a

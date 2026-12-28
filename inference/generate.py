@@ -61,21 +61,24 @@ def main(argv=None):
         example, user = user[i + 1], user[:i] + user[i + 2:]
     download = "--no-download" not in user
     user = [a for a in user if a != "--no-download"]
-    mode = user[user.index("--mode") + 1] if "--mode" in user else "compress"
+    mode = flag_value(user, "--mode", "compress")
+    default_lora = mode != "baseline" and flag_value(user, "--lora") is None
     own_inputs = any(a in ("--prompt", "--prompt-file") or a.startswith("--prompt=") for a in user)
     # the VLM the run reads: bf16 for the teacher of --mode baseline or --text-encoder bf16, else FP8 (cli/<model>.py)
     teacher_vlm = cfg.get("teacher_vlm", "bf16")
     bf16_vlm = flag_value(user, "--text-encoder", teacher_vlm if mode == "baseline" else "fp8") == "bf16"
-    if download and "--model" not in user and "ensure" in cfg:  # the extreme path: what its --dit reads
-        extreme = importlib.import_module(cfg["ensure"])
-        extreme.ensure(flag_value(user, "--dit", extreme.DEFAULT_DIT), examples=not own_inputs, bf16_vlm=bf16_vlm)
-    elif download and "--model" not in user:
-        ensure([name], examples=not own_inputs, bf16_vlm=bf16_vlm)  # first use: the FP8 VLM, the model, the media
+    if download and flag_value(user, "--model") is None:
+        options = dict(examples=not own_inputs, bf16_vlm=bf16_vlm, lora=default_lora)
+        if "ensure" in cfg:
+            extreme = importlib.import_module(cfg["ensure"])
+            extreme.ensure(flag_value(user, "--dit", extreme.DEFAULT_DIT), **options)
+        else:
+            ensure([name], **options)
     elif download and not bf16_vlm and flag_value(user, "--vlm-fp8") is None:
         ensure_vlm_fp8()  # your own release folder: the FP8 VLM still comes from models/ (cli/<model>.py --vlm-fp8)
     args = [] if own_inputs else example_args(name, example)
     defaults = ["--model", str(model_dir(cfg["release"]))] + cfg.get("args", [])
-    if mode != "baseline" and not any(a == "--lora" or a.startswith("--lora=") for a in user):
+    if default_lora:
         lora = lora_path(name)
         if not lora.exists():
             raise SystemExit(f"{lora.relative_to(ROOT)} not found (README: Quick Start); --mode baseline runs the teacher")

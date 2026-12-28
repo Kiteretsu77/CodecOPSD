@@ -113,8 +113,7 @@ with ThreadPoolExecutor(len(references)) as pool:
 `submit_prune` takes a reference already on its GPU (the VAE needs it there anyway) and returns a future of a
 `PruneMasks` (`.keep`: the transformer's tokens; `.vlm_keep`: those of a text encoder that reads the references, see
 below). One thread per reference. The masks are ready long before the reference VAE encode finishes, so the pipeline
-never waits for them. In training, the DataLoader workers run it on each sample's references again the same way
-(`--live-prune on`).
+never waits for them. The [Ref2VA trainer](../train/architecture/model.py) also computes masks while encoding the references.
 
 ## 4. Drop the rows, keep the positions
 
@@ -137,7 +136,7 @@ vision tokens too (`prune(..., vlm=True).vlm_keep`, mapped onto the encoder's vi
 `pipelines/minimax_h3_ref2va/vlm_drop.py`; the dropped vision tokens are removed right before its language model, so the
 kept ones keep their positions).
 
-## 5. Training-free, or train a small adapter on the kept rows
+## 5. Use pruning directly or fine-tune a LoRA
 
 Codec pruning needs no training. On a frozen model it already gives good results in many cases, especially on
 pictures, so you can deploy it training-free: drop the rows (section 4) and run the model as released. With the
@@ -148,18 +147,9 @@ pipe = MiniMaxH3ImageCodecOPSDPipeline.from_minimax_h3_image("MiniMax-H3-Image")
 image = pipe(prompt, pictures, prune=True).images[0]
 ```
 
-To keep the teacher's quality at larger drops, train a LoRA that acts on the reference rows only
-(`ReferenceRowLoRALinear` in `models/transformers/transformer_minimax_h3.py`), by on-policy distillation from the
-same model with every token:
-
-1. Encode the sample once: text embeddings (teacher: every vision token; student: the dropped ones removed), reference
-   latents, codec pruning masks.
-2. Draw a step k. The student (LoRA on, kept rows) takes k sampler steps from noise without gradients: the state is the
-   student's own.
-3. Teacher velocity at that state: the same weights, LoRA off, every reference row. Student velocity with gradients.
-4. Loss = MSE between the two over the generated rows. No ground-truth video is needed.
-
-`scripts/train_minimax_h3_ref2va.py` is the whole loop ([docs/training.md](training.md)).
+For MiniMax-H3 Ref2VA, we fine-tune a LoRA on all text, audio, video, and retained reference tokens.
+The student uses pruned references and learns to match the frozen teacher's video and audio predictions
+with full references. See the [training guide](../train/README.md) for the recipe and commands.
 
 ## 6. Check your port
 

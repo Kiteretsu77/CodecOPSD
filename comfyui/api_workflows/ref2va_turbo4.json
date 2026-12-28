@@ -213,7 +213,7 @@
     "18",
     0
    ],
-   "lora_name": "codecopsd_minimax_h3_ref2va.safetensors",
+   "lora_name": "codecopsd_minimax_h3_ref2va_v1.5.safetensors",
    "strength": 1.0
   }
  },

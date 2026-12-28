@@ -20,8 +20,8 @@
 </p>
 
 <p align="center">
-<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA" title="All-time downloads on Hugging Face"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2FHikariDawn%2FCodecOPSD-H3-Ref2VA%3Fexpand%255B%255D%3DdownloadsAllTime&amp;query=%24.downloadsAllTime&amp;label=HF%20Models&amp;prefix=H3-Ref2VA%20%C2%B7%20%E2%A4%93%20&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=43200" alt="H3-Ref2VA all-time downloads on Hugging Face"></a>
-<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image" title="All-time downloads on Hugging Face"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2FHikariDawn%2FCodecOPSD-H3-Image%3Fexpand%255B%255D%3DdownloadsAllTime&amp;query=%24.downloadsAllTime&amp;label=HF%20Models&amp;prefix=H3-Image%20%C2%B7%20%E2%A4%93%20&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=43200" alt="H3-Image all-time downloads on Hugging Face"></a>
+<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA" title="All-time downloads on Hugging Face"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2FHikariDawn%2FCodecOPSD-H3-Ref2VA%3Fexpand%255B%255D%3DdownloadsAllTime&amp;query=%24.downloadsAllTime&amp;label=HF%20Models&amp;prefix=H3-Ref2VA%20%C2%B7%20%E2%A4%93%20&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=21600" alt="H3-Ref2VA all-time downloads on Hugging Face"></a>
+<a href="https://huggingface.co/HikariDawn/CodecOPSD-H3-Image" title="All-time downloads on Hugging Face"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fmodels%2FHikariDawn%2FCodecOPSD-H3-Image%3Fexpand%255B%255D%3DdownloadsAllTime&amp;query=%24.downloadsAllTime&amp;label=HF%20Models&amp;prefix=H3-Image%20%C2%B7%20%E2%A4%93%20&amp;color=orange&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=21600" alt="H3-Image all-time downloads on Hugging Face"></a>
 <a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fspaces%2FHikariDawn%2FCodecOPSD-H3-Ref2VA&amp;query=%24.likes&amp;label=HF%20Space&amp;prefix=H3-Ref2VA%20%C2%B7%20%E2%99%A5%20&amp;color=1f4e9c&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=3600" alt="H3-Ref2VA Demo on Hugging Face Spaces"></a>
 <a href="https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhuggingface.co%2Fapi%2Fspaces%2FHikariDawn%2FCodecOPSD-H3-Image&amp;query=%24.likes&amp;label=HF%20Space&amp;prefix=H3-Image%20%C2%B7%20%E2%99%A5%20&amp;color=1f4e9c&amp;logo=huggingface&amp;logoColor=FFD21E&amp;cacheSeconds=3600" alt="H3-Image Demo on Hugging Face Spaces"></a>
 </p>
@@ -31,10 +31,9 @@
 <a href="https://www.modelscope.cn/models/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=ModelScope%20Models&message=H3-Image&color=624aff&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iIzM2Q0VEMCIgZD0iTTAgNy45NjdoMi42Njd2Mi42NjdIMHpNOCAxMC42MzNoMi42NjdWMTMuM0g4eiIvPjxwYXRoIGZpbGw9IiM2MjRBRkYiIGQ9Ik0wIDEwLjYzM2gyLjY2N1YxMy4zSDB6TTIuNjY3IDEzLjNoMi42NjZ2Mi42NjdIOHYyLjY2NkgyLjY2N1YxMy4zek0yLjY2NyA1LjNIOHYyLjY2N0g1LjMzM3YyLjY2NkgyLjY2N1Y1LjN6TTEwLjY2NyAxMy4zaDIuNjY3djIuNjY3aC0yLjY2N3oiLz48cGF0aCBmaWxsPSIjMzZDRUQwIiBkPSJNMjQgNy45NjdoLTIuNjY3djIuNjY3SDI0ek0xNiAxMC42MzNoLTIuNjY3VjEzLjNIMTZ6Ii8%2BPHBhdGggZmlsbD0iIzYyNEFGRiIgZD0iTTI0IDEwLjYzM2gtMi42NjdWMTMuM0gyNHpNMjEuMzMzIDEzLjNoLTIuNjY2djIuNjY3SDE2djIuNjY2aDUuMzMzVjEzLjN6TTIxLjMzMyA1LjNIMTZ2Mi42NjdoMi42Njd2Mi42NjZoMi42NjZWNS4zeiIvPjwvc3ZnPg%3D%3D"></a>
 </p>
 
-Sequence-wise generators (MiniMax-H3 Ref2VA, MiniMax-H3-Image, Qwen-Image 2.1, FLUX 3 Image Klein) append every
-reference to the sequence, where computation cost grows dramatically.
-We propose **CodecOPSD** to prune the redundant condition tokens with a video codec, and we train a small LoRA on the
-kept tokens via on-policy self-distillation.
+We introduce **CodecOPSD** for faster generation with **MiniMax-H3 Ref2VA** and **MiniMax-H3-Image**.
+We use H.264 motion and residuals to identify redundant reference tokens, then train a LoRA to match the full model
+using fewer tokens. This repository includes inference for both models and [fine-tuning code for Ref2VA](#training).
 
 On average, CodecOPSD drops $\color{#4493F8}{\boldsymbol{\mathsf{70}}}$ \% of the condition tokens on MiniMax-H3 Ref2VA with almost unchanged
 quality and $\color{#1a7f37}{\boldsymbol{\mathsf{1.9x}}}$ faster denoising, and up to $\color{#CF222E}{\boldsymbol{\mathsf{8.4x}}}$ faster with more conditions (three reference
@@ -45,7 +44,7 @@ on an $\color{#1a7f37}{\textsf{RTX 5090}}$ ([Consumer GPUs](#consumer_gpus)).
 On MiniMax-H3-Image, it drops $\color{#4493F8}{\boldsymbol{\mathsf{65}}}$ \% of the reference tokens and makes denoising $\color{#1a7f37}{\boldsymbol{\mathsf{2x}}}$ faster. More cases are on
 the <a href="https://kiteretsu77.github.io/CodecOPSD_website/" target="_blank" rel="noopener">project page</a>.
 
-🎬 [Vis](#visualization) **|** 🔥 [News](#news) **|** 🔧 [Install](#installation) **|** ⚡ [Quickstart](#quick_start) **|** <img src="comfyui/assets/readme/comfyui_logo.svg" height="18" alt=""> [ComfyUI](#comfyui) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Train](#training) **|** 📬 [Contact](#contact)
+🎬 [Vis](#visualization) **|** 🔥 [News](#news) **|** [V1.5](#ref2va-v15) **|** 🔧 [Install](#installation) **|** ⚡ [Quickstart](#quick_start) **|** <img src="comfyui/assets/readme/comfyui_logo.svg" height="18" alt=""> [ComfyUI](#comfyui) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Training](#training) **|** 📬 [Contact](#contact)
 
 ⭐ **If you like CodecOPSD, please help ⭐⭐star⭐⭐ this repo. Thanks!** 🤗
 
@@ -136,10 +135,31 @@ on its own rollouts from the teacher, which sees every condition token:
 - **2026-12-03**: [Windows support](comfyui/README_H3_Ref2VA.md#install) for our ComfyUI nodes.
 - **2026-12-08**: CodecOPSD in ComfyUI on its native MiniMax-H3-Image, with Standard and Extra Accelerated workflows: see
   [ComfyUI](comfyui/README_H3_Image.md).
-- [ ] Check the training code
+- **2026-12-28** · The [MiniMax-H3 Ref2VA V1.5 weights](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA#weights) are available under the [MiniMax H3 Community License](#license). We trained the LoRA jointly on audio and video with Pika H3 Flex using a broader mix of anime, live-action footage, and gameplay.
+- **2026-12-28** · We released the [Ref2VA V1.5 training code](train/README.md) under the [Apache License 2.0](LICENSE). The training dataset release date is TBD.
 - [ ] Extend to Cosmos 3 Nano
 - [ ] Extend to Qwen-Image 2.1
 - [ ] Extend to FLUX 3 Image Klein
+
+## <a name="ref2va-v15"></a> What's new in MiniMax-H3 Ref2VA V1.5
+
+1. **LoRA on all tokens.** V1.0 applies the LoRA only to retained reference tokens. V1.5 applies it to text,
+   audio, target video, and retained references. This lets you merge it into the base weights alongside other
+   all-token LoRAs such as Pika H3 Flex. Rounding during a merge can change the generated video.
+2. **Joint audio and video training.** We give equal weight to the audio and video losses. We also added
+   a small set of training examples that pair [audio references](train/README.md) with visual inputs.
+3. **Six-step Pika H3 Flex schedule.** We replaced the original 16-step schedule with six Pika H3 Flex steps.
+   The optional [multi-teacher configuration](train/config/train_ref2va_multi_teacher.yaml) alternates between
+   six-step Pika H3 Flex and four-step AnyFlow2 on successive training updates.
+4. **Training data and code.** We rebuilt the training set with a broader mix of anime, live-action footage,
+   and gameplay. The [training code](train/README.md) brings data loading, codec pruning, multi-GPU distillation,
+   checkpointing, and LoRA export into one pipeline.
+5. **License change.** V1.0 used the [Adobe Research License](https://github.com/Kiteretsu77/CodecOPSD/blob/initial/LICENSE)
+   for non-commercial research. We release our original V1.5 code under the [Apache License 2.0](LICENSE).
+   The LoRA weights remain under the [MiniMax H3 Community License](#license).
+
+**Choosing weights.** Ref2VA defaults to V1.5. Select the original V1.0 weights to use the reference-only LoRA.
+Both versions work with [automatic scope selection](#lora-scope).
 
 ## <a name="installation"></a> Installation 🔧
 
@@ -227,8 +247,8 @@ $\color{#4493F8}{\boldsymbol{\mathsf{two\ nodes}}}$ of ComfyUI's graph; the rest
 
 1. $\color{#1a7f37}{\boldsymbol{\mathsf{MiniMax\ H3\ Reference\ to\ Video\ with\ CodecOPSD}}}$: our reference encode,
    with codec pruning on the references.
-2. $\color{#1a7f37}{\boldsymbol{\mathsf{CodecOPSD\ LoRA}}}$: our LoRA on the reference rows, and the drop of the pruned
-   tokens before the DiT.
+2. $\color{#1a7f37}{\boldsymbol{\mathsf{CodecOPSD\ LoRA}}}$: applies the LoRA to the selected tokens after
+   pruning redundant references.
 
 <p align="center">
   <img src="comfyui/assets/readme/workflow_simple.png" width="75%" alt="The two CodecOPSD nodes in ComfyUI's Ref2VA graph">
@@ -258,6 +278,21 @@ python inference/generate.py minimax_h3_ref2va --prompt-file prompt.txt \
 
 On a 12 to 32 GB GPU: `python inference/generate.py minimax_h3_ref2va_extreme` ([Consumer GPUs](docs/consumer_gpus.md)).
 
+<a name="lora-scope"></a>
+**LoRA scope.** Standard inference, consumer GPU inference, and the local Gradio app accept `--lora-scope`.
+You can omit it for both released adapters. To use V1.0, pass
+`--lora models/codecopsd_minimax_h3_ref2va.safetensors` with the [original weights](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA#weights)
+in place. Changing the scope alone keeps the same weights.
+
+| Scope | Where the Ref2VA LoRA applies |
+| :--- | :--- |
+| `auto` (default) | Reads the weights. V1.5 selects `all`. V1.0 and adapters without `lora_rows` select `reference`. |
+| `reference` (V1.0) | Only the visual reference tokens kept after pruning. |
+| `all` (V1.5) | Text, audio, target video, and all retained reference tokens. |
+
+Use `reference` or `all` to override the metadata for a controlled comparison. This leaves pruning and the sampler
+unchanged. In Python, pass `lora_scope` to `load_condition_lora`. In ComfyUI, use `lora_scope` on the CodecOPSD LoRA node.
+
 <details>
 <summary>Python, settings, bundled examples</summary>
 
@@ -270,7 +305,7 @@ from codecopsd.pipelines.minimax_h3_ref2va import load_reference
 pipe = MiniMaxH3CodecOPSDPipeline.from_minimax_h3(
     "models/MiniMax-H3-Ref2VA", text_encoder_fp8="fp8",
     text_encoder_path="models/MiniMax-H3-ModelOpt-Mixed9-Dynamic-FP8/Ref2VA/text_encoder")
-pipe.load_condition_lora("HikariDawn/CodecOPSD-H3-Ref2VA", weight_name="codecopsd_minimax_h3_ref2va.safetensors")
+pipe.load_condition_lora("HikariDawn/CodecOPSD-H3-Ref2VA", weight_name="codecopsd_minimax_h3_ref2va_v1.5.safetensors")
 pipe.enable_model_cpu_offload()
 
 video = pipe(
@@ -287,6 +322,7 @@ export_to_video(video, "output.mp4", fps=24)
 | Output size, height x width | `--height`, `--width` | 480 x 832 (480p); 768 x 1344 = 768p |
 | Frames, 24 fps, 17n + 5 | `--frames` | 124 (5.2 s), up to 243 |
 | Seed | `--seed` | 42 |
+| [LoRA scope](#lora-scope) | `--lora-scope` | `auto` (also `reference` and `all`) |
 | Sampler | `--sampler` | `pika`: Pika H3 Flex, 6 steps (`base`: 50 steps) |
 | Video references | `--video-drop` | `0.7`: drop 70 % (recommended) |
 | Codec thresholds, videos | `--video-thresholds MOTION_PX RESIDUAL` | 5.0 1.0 |
@@ -435,11 +471,24 @@ kept = tokens[~dropped]                        # [N_kept, C]: give these to the 
 positions = (~dropped).nonzero()               # [N_kept, 3]: their (t, h, w) positions, for the rotary embedding
 ```
 
-The token grid follows MiniMax-H3's VAE (32 x 32 pixels per token); for another VAE, see
-[docs/codec_pruning.md](docs/codec_pruning.md).
+The token grid follows MiniMax-H3's VAE (32 × 32 pixels per token). See the [pruning guide](docs/codec_pruning.md)
+to adapt it to another VAE or adjust the [mask settings](docs/mask_settings.md).
 
-📄 **Documents**: [codec pruning in your own model](docs/codec_pruning.md) **|** [mask settings](docs/mask_settings.md)
-**|** [training](docs/training.md) **|** [consumer GPUs](docs/consumer_gpus.md)
+## <a name="training"></a> Training 🏋️
+
+We fine-tune **MiniMax-H3 Ref2VA** to generate video and audio with fewer reference tokens.
+V1.5 cycles through all six Pika H3 Flex denoising steps in random order. Each update computes
+the distillation loss at one step, so the teacher runs once per sample.
+
+Set `data.samples` in the [training config](train/config/train_ref2va.yaml) to your [dataset](train/README.md#1-prepare-the-dataset).
+The default run uses FSDP2 on 8 GPUs for 3,000 updates. We recommend 80 GB per GPU. Run both commands from the repository root.
+
+```bash
+python scripts/download_training_weights.py --config train/config/train_ref2va.yaml
+python train/train.py --config train/config/train_ref2va.yaml
+```
+
+The [training guide](train/README.md) covers the loss, checkpointing, and how to use your LoRA for inference.
 
 <details>
 <summary>Repo layout</summary>
@@ -452,15 +501,13 @@ inference/
                                   minimax_h3_image.py, cosmos3.py
   demo/                           the Gradio demo, one module per part (demo/__init__.py lists them)
   load.py                         the models, building a pipeline, offload (shared)
-  extreme/                        the consumer GPU path only (app.py ref2va_extreme): transformer choices (pi-H3,
-                                  Pika H3 Flex, HyperFlow H3 Flash), memory plans, INT8 and fused kernels,
-                                  SageAttention2, TAEH3, the Sol-H3-VAE decoder
+  extreme/                        consumer GPU inference, memory plans, INT8 and fused kernels
   hardware.py                     the GPU, CPU memory and kernels of this machine (python -m inference.hardware)
   examples.py, utils.py           the bundled examples' flags; dropped-token counts, run summary lines
   vlm_fp8.py                      saves the FP8 VLM once from the bf16 release (python -m inference.vlm_fp8)
   test_drop_mask.py               drop_mask on synthetic inputs (CPU, about 20 s)
 assets/examples/                  bundled examples: <model>/<name>/example.json + prompt.txt (media downloaded on first use)
-docs/                             codec_pruning.md, mask_settings.md, training.md, consumer_gpus.md
+docs/                             codec pruning, mask settings and consumer GPUs
 src/codecopsd/
   codec_pruning/                  codec pruning: drop_mask, submit_prune, README
   configs/                        every setting, commented (codec_pruning.yaml: the thresholds and the priority drop)
@@ -468,24 +515,21 @@ src/codecopsd/
   attention.py                    attention kernels of the transformer
   offload.py                      pinned model offload, layer streaming
   stats.py                        where the seconds of a request go, stage by stage
-  models/                         condition-row LoRA transformers, FP8 linears
+  models/                         LoRA transformers, FP8 linears
   pipelines/minimax_h3_ref2va/    Ref2VA (reference to video): MiniMaxH3CodecOPSDPipeline, few-step samplers, VLM drop
   pipelines/minimax_h3_image/     reference to image: MiniMaxH3ImageCodecOPSDPipeline
+train/
+  train.py                        Ref2VA training entry point
+  config/train_ref2va.yaml        default Pika H3 Flex training settings
+  dataloader/                     reference inputs and batch sampling
+  architecture/                   model loading, student rollouts and distillation loss
+  checkpoint.py                   LoRA export and training state
 scripts/
-  train_minimax_h3_ref2va.py      training for MiniMax-H3 Ref2VA (encode, train)
-  train_minimax_h3_image.py       training for MiniMax-H3-Image (encode, train)
-  convert_minimax_h3_lora.py      training checkpoint -> LoRA (.safetensors), both models
   download_examples.py            the bundled examples' media into assets/examples/refs/
+  download_training_weights.py    missing Ref2VA training weights at the paths in the training YAML
 ```
 
 </details>
-
-## <a name="training"></a> Training 🏋️
-
-> [!WARNING]
-> **Need more check.** The training code and its guide are still being verified.
-
-Sample training code for 4 GPUs, for MiniMax-H3-Image and MiniMax-H3 Ref2VA: [docs/training.md](docs/training.md).
 
 <br>
 
@@ -508,21 +552,20 @@ Sample training code for 4 GPUs, for MiniMax-H3-Image and MiniMax-H3 Ref2VA: [do
 
 <br>
 
-## <a name="license"></a> License and Citation 📜
+## <a name="license"></a> License 📜
 
-The CodecOPSD code is free for research: anyone, companies included, may use, modify and share it for research and
-publish papers and results built on it. Commercial use needs a license from us: please [contact us](#contact). Full terms:
-[LICENSE](LICENSE).
+We release our original code on `main` under the [Apache License 2.0](LICENSE).
 
-The models keep their own licenses: MiniMax-H3, MiniMax-H3-Image, and the weights built on them (the CodecOPSD LoRAs,
-Pika H3 Flex, pi-H3, Comfy-Org's INT8 MiniMax-H3, HyperFlow H3 Flash) are under the MiniMax Community License
-([MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE),
-[MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE)).
-`inference/extreme/models/hyperflow_flash/` and `inference/extreme/models/int8.py` are HyperFlow H3 Flash's model
-code, under its own Apache 2.0 License (Video Rebirth, [hyperflow-h3-flash](https://github.com/Video-Rebirth/hyperflow-h3-flash)).
+| Release | Code and training data |
+| :--- | :--- |
+| [V1.0](https://github.com/Kiteretsu77/CodecOPSD/tree/initial) | The [Adobe Research License](https://github.com/Kiteretsu77/CodecOPSD/blob/initial/LICENSE) restricts Adobe materials and their derivatives to non-commercial research. |
+| V1.5 | We retrained Ref2VA on a new dataset. Apache 2.0 covers our training code, dataset compilation, and original annotations. Source media retain their own licenses. |
 
-Users are responsible for their use of the code, the models, and the generated content, and should follow the
-applicable laws and the licenses above. The authors are not responsible for any misuse.
+Model weights, including the CodecOPSD LoRAs, follow the applicable [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)
+or [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE) license.
+The patched FFmpeg in `codecopsd-codec` uses LGPL 2.1 or later. See the package for its notices and patch.
+
+## <a name="citation"></a> Citation
 
 ```bibtex
 @article{wang2026policy,
@@ -538,8 +581,7 @@ applicable laws and the licenses above. The authors are not responsible for any 
 We thank MiniMax for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) and
 [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image), Pika for
 [Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex), Lakonik for [pi-H3](https://huggingface.co/Lakonik/pi-H3),
-Comfy-Org for the [INT8 MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3), and Video Rebirth for
-[HyperFlow H3 Flash](https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash). Our code builds on
+and Comfy-Org for the [INT8 MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Our code builds on
 [diffusers](https://github.com/huggingface/diffusers), and codec pruning uses FFmpeg and x264.
 
 

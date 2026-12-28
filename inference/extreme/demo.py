@@ -15,7 +15,8 @@ call these hooks only on that page (`state.EXTREME`, set by `configure`); the ot
                                             which stored example results it shows, with which times (demo/cache.py)
     summary_line, examples_note             the header line and the line under the examples (demo/ui.py)
 
-Stored example results: with `--dit pih3` (default) the page shows an example's own results when its folder holds Ours
+V1.5 and custom adapters use separate example caches for each weight file and scope.
+For V1.0 on reference tokens, the default pi-H3 page shows an example's own results when its folder holds Ours
 and the Teacher (`--build-cache`, `dits.CACHE_FOLDERS`), else the videos of the online demo (the standard page's
 stored results, RTX PRO 6000) with the times this path measured on a consumer GPU (example_times/<gpu>.json,
 `--example-times`). `--dit flash` shows HyperFlow H3 Flash's own example list and stored results.
@@ -103,7 +104,9 @@ def ensure(args):
     (`BORROWED`) for pi-H3 and Pika, HyperFlow H3 Flash's own for Flash."""
     from codecopsd.download import ensure_examples
 
-    dits.ensure(args.dit, bf16_vlm=args.text_encoder == "bf16")
+    dits.ensure(args.dit, bf16_vlm=args.text_encoder == "bf16", lora=args.default_lora)
+    if not args.legacy_gallery:
+        return
     if args.dit == "flash":
         dits.fetch_results(dits.CACHE_FOLDERS["flash"])
     else:
@@ -126,7 +129,8 @@ def build_pipe(args, lora):
                                text_encoder_path=getattr(args, "vlm_fp8", None), pika_mode=args.pika,
                                merged=args.pika_merged, comfy=args.comfy_dit, flash=args.flash_weights,
                                vae_encoder=args.vae_encoder, vae_decoder=args.vae_decoder,
-                               download_weights=not args.no_download, fused=args.fused == "on", prefix="[app] ")
+                               download_weights=not args.no_download, fused=args.fused == "on", prefix="[app] ",
+                               lora_scope=args.lora_scope)
 
 
 def after_build(pipe, backend):
@@ -163,7 +167,9 @@ def failure(error, pipe):
 def own_cache(name):
     """The folder under assets/examples/cache/ where this page stores its own example results (`--build-cache`): one
     per `--dit` (`dits.CACHE_FOLDERS`), so a click never shows another DiT's stored result."""
-    return dits.CACHE_FOLDERS[ARGS.dit]
+    folder = dits.CACHE_FOLDERS[ARGS.dit]
+    key = getattr(ARGS, "video_cache", None)
+    return f"{folder}_{key}" if key else folder
 
 
 def _own_state(name, ex):
@@ -184,7 +190,7 @@ def _own_state(name, ex):
 
 def borrows():
     """Whether this page shows the online demo's stored results for examples without their own (pi-H3 and Pika)."""
-    return ARGS.dit != "flash"
+    return ARGS.dit != "flash" and ARGS.legacy_gallery
 
 
 def cache_name(name, ex=None):

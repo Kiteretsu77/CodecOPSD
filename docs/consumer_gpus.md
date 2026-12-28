@@ -13,7 +13,9 @@ python -m inference.hardware                                             # this 
 
 ## General setting
 
-Everything not listed here is as in the standard app: codec pruning, VLM pruning and the CodecOPSD LoRA.
+Ref2VA uses V1.5 by default. Both the CLI and local app accept [`--lora-scope`](../README.md#lora-scope).
+Leave it at `auto` to use all tokens with V1.5 and retained visual references with V1.0. The scope applies
+only to the CodecOPSD adapter. It leaves the sampler, codec pruning, and VLM pruning unchanged.
 
 1. **Transformer (`--dit`).** The released MiniMax-H3 transformer is replaced; the CodecOPSD LoRA runs on each choice
    unchanged, and the Teacher is the same transformer without it.
@@ -42,6 +44,10 @@ Everything not listed here is as in the standard app: codec pruning, VLM pruning
    decoder, so the released VAE is not loaded. `--vae-encoder released` brings the released encoder back and
    `--vae-decoder released` the released decoder; the Sol decoder needs TAEH3, so with the released encoder the
    released VAE also decodes.
+   On NVIDIA GPUs the consumer app and CLI use regional `torch.compile` and Triton for SOL video decoding.
+   The first run may take longer while the kernels compile. To use eager SOL, set `CODECOPSD_SOL_FAST=0`
+   before starting the app or CLI. Unsupported configurations fall back to eager decoding. The transformer
+   fusion switch is independent of this setting.
 3. **VLM.** Downloaded already quantized to FP8 (31.7 GB), so no machine has to read and convert the 66.7 GB bf16
    release. The download is pinned to one revision of a public Hub copy whose weights equal our own FP8 conversion; it
    keeps the 50 decoder layers MiniMax-H3 reads, one fewer than converting the release gives. If that copy cannot be
@@ -84,7 +90,7 @@ Everything not listed here is as in the standard app: codec pruning, VLM pruning
    LoRA additions, gates; `--fused on`, the default): the same video bit for bit, each kernel checked against eager
    PyTorch on the GPU before use and compiled on first use. `--fused off` runs eager PyTorch.
 8. **Audio.** The app's Audio switch (Settings) and `--audio on` on the command line generate the soundtrack with the
-   video, with each of the three transformers. Off by default: the CodecOPSD LoRA was trained with silent audio rows.
+   video, with each of the three transformers. Audio is off by default. V1.5 was trained jointly on video and audio.
 9. **Output and references.** 480p by default (`480 x 832`; portrait and larger sizes are offered, and a larger size
    needs more GPU memory), 56, 90 or 124 frames. References are read as in the standard app: a picture at its own
    short edge, kept between 1024 and 2048 px (a smaller one enlarged to 1024, a larger one reduced to 2048; resized,

@@ -1,0 +1,77 @@
+{
+  "base": {
+    "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+    "files": {
+      "audio_scheduler/scheduler_config.json": 96,
+      "audio_vae/config.json": 2271,
+      "audio_vae/diffusion_pytorch_model.safetensors": 605429340,
+      "model_index.json": 2936,
+      "modular_model_index.json": 2935,
+      "processor/chat_template.json": 5499,
+      "processor/merges.txt": 1671839,
+      "processor/preprocessor_config.json": 390,
+      "processor/tokenizer.json": 7032403,
+      "processor/tokenizer_config.json": 11003,
+      "processor/video_preprocessor_config.json": 385,
+      "processor/vocab.json": 2776833,
+      "scheduler/scheduler_config.json": 97,
+      "text_encoder/config.json": 1474,
+      "tokenizer/merges.txt": 1671839,
+      "tokenizer/tokenizer.json": 7032403,
+      "tokenizer/tokenizer_config.json": 11003,
+      "tokenizer/vocab.json": 2776833,
+      "transformer_ref/config.json": 546,
+      "transformer_ref/diffusion_pytorch_model-00001-of-00014.safetensors": 4825958704,
+      "transformer_ref/diffusion_pytorch_model-00002-of-00014.safetensors": 4702158032,
+      "transformer_ref/diffusion_pytorch_model-00003-of-00014.safetensors": 4933368192,
+      "transformer_ref/diffusion_pytorch_model-00004-of-00014.safetensors": 4567069608,
+      "transformer_ref/diffusion_pytorch_model-00005-of-00014.safetensors": 4702158080,
+      "transformer_ref/diffusion_pytorch_model-00006-of-00014.safetensors": 4933368232,
+      "transformer_ref/diffusion_pytorch_model-00007-of-00014.safetensors": 4567069608,
+      "transformer_ref/diffusion_pytorch_model-00008-of-00014.safetensors": 4702158080,
+      "transformer_ref/diffusion_pytorch_model-00009-of-00014.safetensors": 4933368232,
+      "transformer_ref/diffusion_pytorch_model-00010-of-00014.safetensors": 4567069608,
+      "transformer_ref/diffusion_pytorch_model-00011-of-00014.safetensors": 4702158080,
+      "transformer_ref/diffusion_pytorch_model-00012-of-00014.safetensors": 4933368232,
+      "transformer_ref/diffusion_pytorch_model-00013-of-00014.safetensors": 4567069608,
+      "transformer_ref/diffusion_pytorch_model-00014-of-00014.safetensors": 4644161920,
+      "transformer_ref/diffusion_pytorch_model.safetensors.index.json": 64488,
+      "vae/config.json": 2011,
+      "vae/diffusion_pytorch_model-00001-of-00003.safetensors": 5061033024,
+      "vae/diffusion_pytorch_model-00002-of-00003.safetensors": 4955986528,
+      "vae/diffusion_pytorch_model-00003-of-00003.safetensors": 398539336,
+      "vae/diffusion_pytorch_model.safetensors.index.json": 74228
+    }
+  },
+  "pika": {
+    "repo": "Pika-Labs/Pika-H3-Flex",
+    "revision": "0ddf55ad7067ca1e76812253bd7b4600df87f759",
+    "file": "ref2va/adapter.safetensors",
+    "size": 2767274120,
+    "sha256": "eef684ba1258f0cdbbbda6128188ad2688417f2eb17ff875375e74a32b6d61b5"
+  },
+  "vlm": {
+    "repo": "Comfy-Org/MiniMax-H3",
+    "revision": "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e",
+    "file": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "size": 15687142551,
+    "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
+  },
+  "anyflow": {
+    "repo": "dc-ai/AnyFlow2-LoRA-Collections",
+    "revision": "273d88cba29b9a7d66d101cbce17f615070ffe76",
+    "file": "H3-Ref2VA-33B/AnyFlow2-H3-Ref2VA-33B-4step.pt",
+    "size": 2781319449,
+    "sha256": "e5ece99e7dfafa23cffa0cb87f5361f60b48ba6cde1504331901546d08f22e09"
+  },
+  "norm": {
+    "file": "text_encoder/model-00014-of-00014.safetensors",
+    "start": 2080153168,
+    "size": 10240,
+    "sha256": "4d58c8cf1e5f169233b59956525509760c7d208646f1343b5b588ef708410492"
+  },
+  "init_lora": {
+    "size": 2620463888,
+    "sha256": "6836d3496613f806e2c3bd69b81e267c9f8741a0bb9ef24ad1ea3692ed1b79c8"
+  }
+}

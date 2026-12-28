@@ -24,7 +24,7 @@ default: off):
     qk_rope    q/k RMSNorm over head_dim + RoPE (`_apply_rotary_emb`), one kernel per tensor
     norm_mod   RMSNorm (norm1 / norm2) + AdaLN modulation `x * (1 + scale[i]) + shift[i]`, one kernel
     post       after each INT8 linear of the block: the INT8 rescale (cuBLAS path), the pi-H3 / Pika LoRA addition
-               (all rows), the CodecOPSD LoRA addition (reference rows), then `residual + gate[i] * out` (to_out, fc2)
+               (all rows), the CodecOPSD LoRA addition (selected rows), then `residual + gate[i] * out` (to_out, fc2)
                or SwiGLU `value * silu(gate)` (fc1), one kernel. The LoRA down products stay cuBLAS GEMMs; their up
                products (scale 1) are made inside the kernel (a bf16 dot with float32 accumulation, bit-identical to
                cuBLAS's), so the [tokens, out] LoRA outputs are never written (CODECOPSD_FUSED_LORA=0: written)

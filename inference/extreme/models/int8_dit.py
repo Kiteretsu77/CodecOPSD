@@ -6,7 +6,7 @@ Copyright (c) 2026 The CodecOPSD Authors. All rights reserved.
 
 The full MiniMax-H3 Ref2VA transformer (DiT, all 50 blocks) read from Comfy-Org's pruned INT8 ConvRot single file
 (`Comfy-Org/MiniMax-H3`, `diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors`, 19.5 GB) and run by
-diffusers' MiniMax-H3 block code, with the CodecOPSD condition LoRA on the reference rows. Our own reading of that file
+diffusers' MiniMax-H3 block code, with the CodecOPSD condition LoRA on the selected rows. Our own reading of that file
 (its tensor names, shapes and `comfy_quant` entries); no ComfyUI code is used.
 
 What the file holds, as this module places it:
@@ -221,7 +221,7 @@ def merge_pika_dense(model, path):
 
 class MiniMaxH3Int8CodecOPSDTransformer3DModel(MiniMaxH3CodecOPSDTransformer3DModel):
     r"""The full MiniMax-H3 Ref2VA transformer from Comfy-Org's pruned INT8 ConvRot file (module docstring), with the
-    CodecOPSD condition LoRA on the reference rows. The LoRA runs in bf16 beside the INT8 layers."""
+    CodecOPSD condition LoRA on the selected rows. The LoRA runs in bf16 beside the INT8 layers."""
 
     def lora_dtype(self):
         return torch.bfloat16

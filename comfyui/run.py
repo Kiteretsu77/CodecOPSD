@@ -87,6 +87,7 @@ SOURCES = {
     "minimax_h3_audio_vae_fp32.safetensors": f"{HF}/Comfy-Org/MiniMax-H3 (vae/)",
     "pika_h3_flex_ref2va_comfy_bf16.safetensors": f"{HF}/Pika-Labs/Pika-H3-Flex (comfy/loras/)",
     "pika_h3_flex_turbo_4step_ref2va.safetensors": f"{HF}/Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+    "codecopsd_minimax_h3_ref2va_v1.5.safetensors": f"{HF}/HikariDawn/CodecOPSD-H3-Ref2VA",
     "codecopsd_minimax_h3_ref2va.safetensors": f"{HF}/HikariDawn/CodecOPSD-H3-Ref2VA",
     "pi_h3_2step_dwd_adapter_int8_convrot.safetensors": f"{HF}/Lakonik/pi-H3",
     "minimax_h3_image_pruned_int8_convrot.safetensors": f"{HF}/Comfy-Org/MiniMax-H3-Image (diffusion_models/)",
@@ -156,6 +157,10 @@ def check_args(args):
     if args.image:
         given = [f for f, v in (("--frames", args.frames), ("--steps", args.steps), ("--extreme", args.extreme))
                  if v not in (None, False)]
+        if args.lora_scope != "auto":
+            given.append("--lora-scope")
+        if args.lora_name:
+            given.append("--lora-name")
         if given:
             raise RunError(f"--image is MiniMax-H3-Image (pictures only); video-only options given: {', '.join(given)}")
     elif args.sage_attention:
@@ -211,6 +216,10 @@ def check_server(server, graph, encode=ENCODE):
         raise RunError("the CodecOPSD nodes are not loaded in this ComfyUI: install the pack into "
                        "ComfyUI/custom_nodes/ComfyUI-CodecOPSD and look for [CodecOPSD] lines or IMPORT FAILED in "
                        "the ComfyUI log")
+    if any(node["class_type"] == "CodecOPSDLoRA" for node in graph.values()):
+        inputs = server.json("/object_info/CodecOPSDLoRA").get("CodecOPSDLoRA", {}).get("input", {})
+        if not any("lora_scope" in inputs.get(group, {}) for group in ("required", "optional")):
+            raise RunError("Update the CodecOPSD nodes and restart ComfyUI to enable Ref2VA LoRA scope selection.")
     for cls in sorted({v["class_type"] for v in graph.values()} & set(PIFLOW_NODES)):
         if cls not in server.json(f"/object_info/{urllib.parse.quote(cls)}"):
             raise RunError(f"Extreme Acceleration needs ComfyUI-piFlow ({cls!r} is not loaded): git clone "
@@ -324,6 +333,9 @@ def main():
     p.add_argument("--height", type=int, default=None, help="default 480 (video), 2048 (--image)")
     p.add_argument("--frames", type=int, default=None, help="frames at 24 fps, 17k + 5 (default 124 = 5.2 s); video only")
     p.add_argument("--seed", type=int, default=2026)
+    p.add_argument("--lora-name", help="Ref2VA CodecOPSD filename in ComfyUI's models/loras (default: V1.5)")
+    p.add_argument("--lora-scope", choices=("auto", "reference", "all"), default="auto",
+                   help="Ref2VA LoRA scope. auto reads the weights (V1.5: all tokens, V1.0: reference tokens only)")
     p.add_argument("--steps", type=int, default=None, help=f"6: {STEP_NAMES[6]} (default); 4: {STEP_NAMES[4]}; video only")
     p.add_argument("--extra-acceleration", action="store_true",
                    help="the Extra Acceleration workflow: Pika-H3-Flex 6 steps with TAEH3 reference encode, SageAttention (when "
@@ -353,6 +365,11 @@ def main():
         else:
             key = "extreme" if args.extreme else "extra_acceleration" if args.extra_acceleration else args.steps
             template = json.loads((HERE / "api_workflows" / TEMPLATES[key]).read_text())
+            for node in template.values():
+                if node["class_type"] == "CodecOPSDLoRA":
+                    node["inputs"]["lora_scope"] = args.lora_scope
+                    if args.lora_name:
+                        node["inputs"]["lora_name"] = args.lora_name
         server = Server(args.url)
         check_server(server, template, IMAGE_ENCODE if args.image else ENCODE)
         prompt = read_prompt(args.prompt)

@@ -1,8 +1,8 @@
 [project]
 name = "comfyui-codecopsd"
-description = "CodecOPSD for ComfyUI's native MiniMax-H3 Ref2VA: codec pruning drops the redundant reference tokens before the DiT, and the CodecOPSD LoRA runs on the kept reference rows only."
+description = "CodecOPSD prunes redundant reference tokens for ComfyUI's native MiniMax-H3 Ref2VA and applies the LoRA to all tokens (V1.5) or kept references (V1.0)."
 version = "0.1.0"
-license = { text = "CodecOPSD License (free for research; commercial use needs a license): LICENSE of https://github.com/Kiteretsu77/CodecOPSD" }
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 classifiers = [
   "Operating System :: POSIX :: Linux",  # the codec reader (codecopsd-codec) has Linux and Windows wheels only
