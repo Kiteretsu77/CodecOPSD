@@ -109,11 +109,14 @@ logo printed on the mug.
 
 ### MAGI-2 (reference-to-video generation)
 
-<a name="magi2-duel"></a>**Duel under the stars** · 2 images + 3 videos → 896 × 512, 102 frames at 25 fps, 4.08 s · 16 steps · 8 × H100 (80 GB each).<br>
-Two portraits define the fighters. Three clips guide the choreography, the camera move and the golden sparks.<br>
-<sub>GPTQ INT4 · CodecOPSD v0.1 · 70,912 → 18,972 visual reference tokens (−73.2%) · **2.40× denoising speedup**</sub>
+<a name="magi2-duel"></a>**Duel under the stars** · 2 pictures + 3 videos → 896 × 512, 102 frames at 25 fps, 16 steps, 8 × H100.<br>
+<sub>GPTQ INT4 · CodecOPSD v0.1 · Two fighters, one motion clip, a camera move and a spark effect.</sub>
 
-<img src="assets/readme/vis/magi2_duel/duel.webp" width="100%" alt="Five references above synchronized results of a duel under the stars. Teacher on the left, 84.79 s. CodecOPSD on the right, 35.30 s.">
+<img src="assets/readme/vis/magi2_duel/refs.jpg" width="100%" alt="Two character portraits and stills from the motion, camera and sparks references">
+
+| Teacher (all tokens)<br><sub>84.79 s</sub> | **+ CodecOPSD** · **2.4× faster**<br><sub>35.30 s · tokens 70,912 → 18,972 (−73.2%)</sub> |
+|:---:|:---:|
+| <img src="assets/readme/vis/magi2_duel/out_0.webp" width="100%" alt="Teacher with all reference tokens"> | <img src="assets/readme/vis/magi2_duel/out_1.webp" width="100%" alt="The same duel with CodecOPSD"> |
 
 <details>
 <summary>Prompt, reference timing and measurements</summary>
@@ -126,8 +129,9 @@ Two portraits define the fighters. Three clips guide the choreography, the camer
 | `ref_5` | Sparks | 896 × 512 | 25 frames at 12.5 fps, ends at 2.00 s |
 
 Both runs use SGLang with GPTQ INT4, seed 202, 16 Euler steps and guidance scale 1. We used no first-frame conditioning, reference audio, DMD2 or Cache-DiT.
-The synchronized preview shows the first 4.08 s of the motion and camera clips, omitting the two padding frames.
-Each output contains 101 decoded frames and one repeated final frame. The preview is silent and scaled down.
+The reference strip shows one still per video. The motion and camera clips each cover 4.08 s before VAE padding.
+Both outputs contain 101 decoded frames and one repeated final frame (4.08 s at 25 fps).
+The silent WebP previews show all 102 frames at 33 ms per frame (3.37 s per loop, 1.21× playback), matching the H3 preview cadence.
 
 > A single continuous cinematic shot under a starry night sky. The dark-robed fighter from ref_2 on the left faces the silver-haired fighter in white from ref_1 on the right. They match the two performers in ref_3 beat for beat. They trade fast punches and parries. Two golden spark effects use the look of ref_5. At the first parry, a burst of gold sparks sprays from their touching forearms and quickly fades. The dark-robed fighter kicks high and the white-robed fighter blocks, then lifts a knee. At three seconds the dark-robed fighter bends low and sweeps one leg backwards as the white-robed fighter jumps over it. During this sweep a second, larger crescent of golden sparks trails the sweeping boot, skims across the stone floor and scatters into fading embers. The white-robed fighter lands and they are still exchanging close-range strikes as the shot ends. Use just the camera path of ref_4, a gentle arc to the right around the midpoint of the two fighters in one continuous wide shot. The distant stars drift steadily to the right behind them. Keep both fighters in view throughout. Their feet kick up bright white dust on the dark stone ground.
 
@@ -136,7 +140,7 @@ Each output contains 101 decoded frames and one repeated final frame. The previe
 | Denoising | 84.79 s | 35.30 s |
 | Full request | 88.32 s | 38.72 s |
 
-The evaluation used precomputed masks. Request time excludes model loading, warmup and mask preparation.
+The evaluation used 8 × H100 (80 GB each) and precomputed masks. Request time excludes model loading, warmup and mask preparation.
 
 </details>
 
@@ -633,8 +637,6 @@ scripts/
 
 </details>
 
-<br>
-
 ## <a name="awesome"></a> Awesome Projects Using CodecOPSD 🌟
 
 - [tela](https://github.com/sfumato-ai/tela) pairs H.264 reference pruning
@@ -651,8 +653,6 @@ scripts/
 - [Maestro](https://github.com/Blizaine/Maestro) prunes image and video references with the
   [Compress references](https://github.com/Blizaine/Maestro/blob/main/docs/RELEASE_NOTES_V4.6.0.md#try-h3-reference-compression)
   option in H3 Full.
-
-<br>
 
 ## <a name="license"></a> License 📜
 
