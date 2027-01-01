@@ -31,20 +31,21 @@
 <a href="https://www.modelscope.cn/models/HikariDawn/CodecOPSD-H3-Image"><img src="https://img.shields.io/static/v1?label=ModelScope%20Models&message=H3-Image&color=624aff&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iIzM2Q0VEMCIgZD0iTTAgNy45NjdoMi42Njd2Mi42NjdIMHpNOCAxMC42MzNoMi42NjdWMTMuM0g4eiIvPjxwYXRoIGZpbGw9IiM2MjRBRkYiIGQ9Ik0wIDEwLjYzM2gyLjY2N1YxMy4zSDB6TTIuNjY3IDEzLjNoMi42NjZ2Mi42NjdIOHYyLjY2NkgyLjY2N1YxMy4zek0yLjY2NyA1LjNIOHYyLjY2N0g1LjMzM3YyLjY2NkgyLjY2N1Y1LjN6TTEwLjY2NyAxMy4zaDIuNjY3djIuNjY3aC0yLjY2N3oiLz48cGF0aCBmaWxsPSIjMzZDRUQwIiBkPSJNMjQgNy45NjdoLTIuNjY3djIuNjY3SDI0ek0xNiAxMC42MzNoLTIuNjY3VjEzLjNIMTZ6Ii8%2BPHBhdGggZmlsbD0iIzYyNEFGRiIgZD0iTTI0IDEwLjYzM2gtMi42NjdWMTMuM0gyNHpNMjEuMzMzIDEzLjNoLTIuNjY2djIuNjY3SDE2djIuNjY2aDUuMzMzVjEzLjN6TTIxLjMzMyA1LjNIMTZ2Mi42NjdoMi42Njd2Mi42NjZoMi42NjZWNS4zeiIvPjwvc3ZnPg%3D%3D"></a>
 </p>
 
-We introduce **CodecOPSD** for faster generation with **MiniMax-H3 Ref2VA** and **MiniMax-H3-Image**.
+We introduce **CodecOPSD** for faster generation with [**MAGI-2**](#magi2-inference),
+[**MiniMax-H3 Ref2VA**](#h3-ref2va-inference), and [**MiniMax-H3-Image**](#h3-image-inference).
 We use H.264 motion and residuals to identify redundant reference tokens, then train a LoRA to match the full model
-using fewer tokens. This repository includes inference for both models and [fine-tuning code for Ref2VA](#training).
+using fewer tokens.
 
 On average, CodecOPSD drops $\color{#4493F8}{\boldsymbol{\mathsf{70}}}$ \% of the condition tokens on MiniMax-H3 Ref2VA with almost unchanged
 quality and $\color{#1a7f37}{\boldsymbol{\mathsf{1.9x}}}$ faster denoising, and up to $\color{#CF222E}{\boldsymbol{\mathsf{8.4x}}}$ faster with more conditions (three reference
 videos, higher-resolution references, more frames, and a higher drop rate).
-CodecOPSD also runs on **consumer GPUs (12 to 32 GB)**: a 5 s 480p video in $\color{#4493F8}{\boldsymbol{\approx\mathsf{31\ s}}}$ end to end
+MiniMax-H3 Ref2VA with CodecOPSD also runs on **consumer GPUs (12 to 32 GB)**: a 5 s 480p video in $\color{#4493F8}{\boldsymbol{\approx\mathsf{31\ s}}}$ end to end
 on an $\color{#1a7f37}{\textsf{RTX 5090}}$ ([Consumer GPUs](#consumer_gpus)).
 
 On MiniMax-H3-Image, it drops $\color{#4493F8}{\boldsymbol{\mathsf{65}}}$ \% of the reference tokens and makes denoising $\color{#1a7f37}{\boldsymbol{\mathsf{2x}}}$ faster. More cases are on
 the <a href="https://kiteretsu77.github.io/CodecOPSD_website/" target="_blank" rel="noopener">project page</a>.
 
-🎬 [Vis](#visualization) **|** 🔥 [News](#news) **|** [V1.5](#ref2va-v15) **|** 🔧 [Install](#installation) **|** ⚡ [Quickstart](#quick_start) **|** <img src="comfyui/assets/readme/comfyui_logo.svg" height="18" alt=""> [ComfyUI](#comfyui) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Training](#training) **|** 📬 [Contact](#contact)
+🎬 [Vis](#visualization) **|** 🔥 [News](#news) **|** [MAGI-2](#magi2) **|** [H3 V1.5](#ref2va-v15) **|** 🔧 [Install](#installation) **|** ⚡ [Quickstart](#quick_start) **|** <img src="comfyui/assets/readme/comfyui_logo.svg" height="18" alt=""> [ComfyUI](#comfyui) **|** 🚀 [Inference](#inference) **|** 🧩 [Codec Pruning](#codec_pruning) **|** 🏋️ [Training](#training) **|** 📬 [Contact](#contact)
 
 ⭐ **If you like CodecOPSD, please help ⭐⭐star⭐⭐ this repo. Thanks!** 🤗
 
@@ -52,7 +53,7 @@ the <a href="https://kiteretsu77.github.io/CodecOPSD_website/" target="_blank" r
 
 **Teacher** = the released model, every condition token.<br>
 **+ CodecOPSD** (student) = the same model with codec pruning and the CodecOPSD LoRA.<br>
-Everything else is the same; only the number of condition tokens differs. Times are denoising times.
+Each pair uses the same prompt, references, seed, and sampling schedule. Times measure denoising only.
 
 ### MiniMax-H3 Ref2VA (reference-to-video generation)
 
@@ -106,6 +107,20 @@ logo printed on the mug.
 
 <br>
 
+### MAGI-2 (reference-to-video generation)
+
+<a name="virginia"></a>**Virginia at the gas station** · 3 pictures + 1 video → 896 × 512, 242 frames at 25 fps, 9.68 s, 8-step preview, 8 × H100 (80 GB each).<br>
+Turn a nighttime selfie into a sunny afternoon at a gas station. Replace the shirt and drink can while keeping the hand gestures and camera movement.<br>
+<sub>GPTQ INT4 · seed 202 · earlier rank-64 student at update 1,000 · no first-frame or audio reference · [Prompt and settings](docs/magi2.md#virginia-at-the-gas-station) · [Model page](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2)</sub>
+
+| Shirt | Drink can | Gas station | Source motion |
+|:---:|:---:|:---:|:---:|
+| <img src="assets/readme/vis/virginia/ref_1.jpg" width="100%" alt="Navy Virginia shirt"><br><sub>1024 × 1024</sub> | <img src="assets/readme/vis/virginia/ref_2.jpg" width="100%" alt="Pink KIRA can"><br><sub>1024 × 1024</sub> | <img src="assets/readme/vis/virginia/ref_3.jpg" width="100%" alt="Gas station in daylight"><br><sub>1360 × 768</sub> | <img src="assets/readme/vis/virginia/ref_4.webp" width="100%" alt="Woman turning a can at night"><br><sub>896 × 512 · 121 frames at 12.5 fps</sub> |
+
+| Teacher (all tokens)<br><sub>83.98 s · 67,824 visual reference tokens</sub> | **+ CodecOPSD** · **1.68× denoising speedup**<br><sub>50.08 s · 19,922 visual reference tokens (−70.6%)</sub> |
+|:---:|:---:|
+| <img src="assets/readme/vis/virginia/out_0.webp" width="100%" alt="MAGI-2 teacher edit with all reference tokens"> | <img src="assets/readme/vis/virginia/out_1.webp" width="100%" alt="The same edit with CodecOPSD at step 1,000"> |
+
 ### 16 conditions, mixed together
 
 <p align="center">
@@ -135,15 +150,26 @@ on its own rollouts from the teacher, which sees every condition token:
 - **2026-12-03**: [Windows support](comfyui/README_H3_Ref2VA.md#install) for our ComfyUI nodes.
 - **2026-12-08**: CodecOPSD in ComfyUI on its native MiniMax-H3-Image, with Standard and Extra Accelerated workflows: see
   [ComfyUI](comfyui/README_H3_Image.md).
-- **2026-12-28** · The [MiniMax-H3 Ref2VA V1.5 weights](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA#weights) are available under the [MiniMax H3 Community License](#license). We trained the LoRA jointly on audio and video with Pika H3 Flex using a broader mix of anime, live-action footage, and gameplay.
-- **2026-12-28** · We released the [Ref2VA V1.5 training code](train/README.md) under the [Apache License 2.0](LICENSE). The training dataset release date is TBD.
+- **2026-12-28** · The [H3 V1.5 weights for MiniMax-H3 Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA#weights) are available under the [MiniMax H3 Community License](#license). We trained the LoRA jointly on audio and video with Pika H3 Flex using a broader mix of anime, live-action footage, and gameplay.
+- **2026-12-28** · We released the [H3 V1.5 training code for Ref2VA](train/README.md) under the [Apache License 2.0](LICENSE). The training dataset release date is TBD.
+- **2026-12-31** · Added [MAGI-2 reference-to-video inference](#magi2-inference) with CodecOPSD.
 - [ ] Extend to Cosmos 3 Nano
 - [ ] Extend to Qwen-Image 2.1
 - [ ] Extend to FLUX 3 Image Klein
 
-## <a name="ref2va-v15"></a> What's new in MiniMax-H3 Ref2VA V1.5
+## <a name="magi2"></a> What's new in MAGI-2
 
-1. **LoRA on all tokens.** V1.0 applies the LoRA only to retained reference tokens. V1.5 applies it to text,
+1. **Reference-to-video generation.** Use `ref_1`, `ref_2`, and `ref_3` to assign a subject, a scene, and a
+   camera move to different inputs. Reference images guide appearance without fixing the first frame.
+2. **Visual reference pruning.** The VLM sees every reference. CodecOPSD reduces the image and video reference
+   tokens in the DiT while preserving their positions. Text, audio, and target video tokens stay intact.
+3. **CodecOPSD v0.1.** The rank-128 adapter updates attention, shared MLPs, video-specific MLP slices and
+   split/merge projections across blocks 2–37. The router and GPTQ INT4 experts stay frozen.
+   The [launcher](docs/magi2.md#adapter-scope) also reads the earlier rank-64 adapter.
+
+## <a name="ref2va-v15"></a> What's new in H3 V1.5 (Ref2VA)
+
+1. **LoRA on all tokens.** H3 V1.0 applies the LoRA only to retained reference tokens. H3 V1.5 applies it to text,
    audio, target video, and retained references. This lets you merge it into the base weights alongside other
    all-token LoRAs such as Pika H3 Flex. Rounding during a merge can change the generated video.
 2. **Joint audio and video training.** We give equal weight to the audio and video losses. We also added
@@ -154,14 +180,17 @@ on its own rollouts from the teacher, which sees every condition token:
 4. **Training data and code.** We rebuilt the training set with a broader mix of anime, live-action footage,
    and gameplay. The [training code](train/README.md) brings data loading, codec pruning, multi-GPU distillation,
    checkpointing, and LoRA export into one pipeline.
-5. **License change.** V1.0 used the [Adobe Research License](https://github.com/Kiteretsu77/CodecOPSD/blob/initial/LICENSE)
-   for non-commercial research. We release our original V1.5 code under the [Apache License 2.0](LICENSE).
+5. **License change.** H3 V1.0 used the [Adobe Research License](https://github.com/Kiteretsu77/CodecOPSD/blob/initial/LICENSE)
+   for non-commercial research. We release our original H3 V1.5 code under the [Apache License 2.0](LICENSE).
    The LoRA weights remain under the [MiniMax H3 Community License](#license).
 
-**Choosing weights.** Ref2VA defaults to V1.5. Select the original V1.0 weights to use the reference-only LoRA.
+**Choosing weights.** Ref2VA defaults to H3 V1.5. Select the H3 V1.0 weights to use the reference-only LoRA.
 Both versions work with [automatic scope selection](#lora-scope).
 
 ## <a name="installation"></a> Installation 🔧
+
+**MAGI-2** has a [separate installation](docs/magi2.md#setup) for SGLang and the CPU codec worker.
+The commands below install **MiniMax-H3**.
 
 Linux x86_64, Python 3.12, and an NVIDIA GPU with 80 GB or more (141 GB or more keeps every model on the GPU). On a
 12 to 32 GB GPU with 64 GB of CPU memory, optimized for the RTX 3090, 4090 and 5090, video runs at 480p: see
@@ -265,6 +294,37 @@ Instructions:
 
 ## <a name="inference"></a> Inference 🚀
 
+### <a name="magi2-inference"></a> MAGI-2 (reference-to-video generation)
+
+**Hardware.** The original inference runs used **8 × H100 GPUs (80 GB each)** on one node. This launcher
+requires eight GPUs. The new plugin still needs an end-to-end GPU test.
+
+**Default output.** 896 × 512 (MAGI-2 16:9 preset), 25 fps, 16 steps. The VAE decodes 121 frames. SGLang repeats the last
+frame for a total of 122 frames (4.88 s).
+
+Follow the [MAGI-2 setup](docs/magi2.md#setup) first. Both modes use the same GPTQ INT4 base, prompt, references,
+and seed. For the student, download the [MAGI-2 CodecOPSD v0.1 LoRA](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2#weights) and set `MAGI2_LORA` to its local path.
+
+```bash
+MAGI2_PYTHON="$PWD/inference/magi2/.venv/runtime/bin/python"
+# ref_1 is the subject, ref_2 the setting and ref_3 the motion.
+args=(--model "$MAGI2_MODEL" --prompt-file prompt.txt
+      --reference subject.jpg --reference scene.jpg --reference motion.mp4
+      --width 896 --height 512 --frames 121 --fps 25 --steps 16 --seed 202)
+
+"$MAGI2_PYTHON" -I inference/magi2/generate.py "${args[@]}" --mode baseline --out outputs/teacher.mp4
+"$MAGI2_PYTHON" -I inference/magi2/generate.py "${args[@]}" --mode compress \
+    --lora "$MAGI2_LORA" --out outputs/student.mp4
+```
+
+For a six-step comparison, use [DMD2 with and without the v0.1 adapter](docs/magi2.md#six-step-dmd2-and-codecopsd).
+See [the example prompt and input conventions](docs/magi2.md#references). Add `--dry-run` to check the command
+without loading weights.
+
+### MiniMax-H3
+
+<a name="h3-ref2va-inference"></a>
+
 **Video:** MiniMax-H3 $\color{#4493F8}{\textsf{Ref2VA}}$ (reference-to-video generation)
 
 ```bash
@@ -280,15 +340,15 @@ On a 12 to 32 GB GPU: `python inference/generate.py minimax_h3_ref2va_extreme` (
 
 <a name="lora-scope"></a>
 **LoRA scope.** Standard inference, consumer GPU inference, and the local Gradio app accept `--lora-scope`.
-You can omit it for both released adapters. To use V1.0, pass
+You can omit it for both released adapters. To use H3 V1.0, pass
 `--lora models/codecopsd_minimax_h3_ref2va.safetensors` with the [original weights](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA#weights)
 in place. Changing the scope alone keeps the same weights.
 
 | Scope | Where the Ref2VA LoRA applies |
 | :--- | :--- |
-| `auto` (default) | Reads the weights. V1.5 selects `all`. V1.0 and adapters without `lora_rows` select `reference`. |
-| `reference` (V1.0) | Only the visual reference tokens kept after pruning. |
-| `all` (V1.5) | Text, audio, target video, and all retained reference tokens. |
+| `auto` (default) | H3 V1.5 selects `all`. H3 V1.0 and adapters without `lora_rows` select `reference`. |
+| `reference` (H3 V1.0) | Only the visual reference tokens kept after pruning. |
+| `all` (H3 V1.5) | Text, audio, target video, and all retained reference tokens. |
 
 Use `reference` or `all` to override the metadata for a controlled comparison. This leaves pruning and the sampler
 unchanged. In Python, pass `lora_scope` to `load_condition_lora`. In ComfyUI, use `lora_scope` on the CodecOPSD LoRA node.
@@ -339,6 +399,8 @@ Bundled video examples: every folder in `assets/examples/minimax_h3_ref2va/` (`d
 `candy`, `deep_sea`, `qinglong`, `blanket`, ...).
 
 </details>
+
+<a name="h3-image-inference"></a>
 
 **Image:** MiniMax-H3 $\color{#F0883E}{\textsf{Image}}$ (reference-to-image generation)
 
@@ -477,7 +539,7 @@ to adapt it to another VAE or adjust the [mask settings](docs/mask_settings.md).
 ## <a name="training"></a> Training 🏋️
 
 We fine-tune **MiniMax-H3 Ref2VA** to generate video and audio with fewer reference tokens.
-V1.5 cycles through all six Pika H3 Flex denoising steps in random order. Each update computes
+H3 V1.5 cycles through all six Pika H3 Flex denoising steps in random order. Each update computes
 the distillation loss at one step, so the teacher runs once per sample.
 
 Set `data.samples` in the [training config](train/config/train_ref2va.yaml) to your [dataset](train/README.md#1-prepare-the-dataset).
@@ -496,7 +558,8 @@ The [training guide](train/README.md) covers the loss, checkpointing, and how to
 ```
 app.py                            the Gradio demos: python app.py ref2va | ref2va_extreme (the default) | ref2image
 inference/
-  generate.py                     one-line inference of every model (bundled examples or your own inputs)
+  magi2/                          MAGI-2 launcher, SGLang plugin and isolated environments (docs/magi2.md)
+  generate.py                     one-line inference for models in cli/ (bundled examples or your own inputs)
   cli/                            each model's command line: minimax_h3_ref2va.py, minimax_h3_ref2va_extreme.py,
                                   minimax_h3_image.py, cosmos3.py
   demo/                           the Gradio demo, one module per part (demo/__init__.py lists them)
@@ -558,10 +621,14 @@ We release our original code on `main` under the [Apache License 2.0](LICENSE).
 
 | Release | Code and training data |
 | :--- | :--- |
-| [V1.0](https://github.com/Kiteretsu77/CodecOPSD/tree/initial) | The [Adobe Research License](https://github.com/Kiteretsu77/CodecOPSD/blob/initial/LICENSE) restricts Adobe materials and their derivatives to non-commercial research. |
-| V1.5 | We retrained Ref2VA on a new dataset. Apache 2.0 covers our training code, dataset compilation, and original annotations. Source media retain their own licenses. |
+| MAGI-2 | The [Apache License 2.0](LICENSE) covers our original CodecOPSD inference code for MAGI-2. |
+| [H3 V1.0](https://github.com/Kiteretsu77/CodecOPSD/tree/initial) | The [Adobe Research License](https://github.com/Kiteretsu77/CodecOPSD/blob/initial/LICENSE) restricts Adobe materials and their derivatives to non-commercial research. |
+| H3 V1.5 | We retrained Ref2VA on a new dataset. Apache 2.0 covers our training code, dataset compilation, and original annotations. Source media retain their own licenses. |
 
-Model weights, including the CodecOPSD LoRAs, follow the applicable [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)
+**MAGI-2 weights.** The base weights and derived adapters follow Sand AI’s [MAGI Model Community License Agreement v1.0](https://huggingface.co/sand-ai/MAGI-2/blob/main/LICENSE).
+The [RadixArk MAGI-2 GPTQ INT4 V1](https://huggingface.co/RadixArk/MAGI-2-INT4#license) checkpoint is a third-party quantization under the same terms.
+
+**MiniMax-H3 weights.** The base weights and CodecOPSD LoRAs follow the applicable [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)
 or [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE) license.
 The patched FFmpeg in `codecopsd-codec` uses LGPL 2.1 or later. See the package for its notices and patch.
 
@@ -578,7 +645,9 @@ The patched FFmpeg in `codecopsd-codec` uses LGPL 2.1 or later. See the package 
 
 ## 🤗 Acknowledgment
 
-We thank MiniMax for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) and
+We thank Sand AI for [MAGI-2](https://huggingface.co/sand-ai/MAGI-2), RadixArk for
+[GPTQ INT4](https://huggingface.co/RadixArk/MAGI-2-INT4), the [SGLang](https://github.com/sgl-project/sglang) team
+for the MAGI-2 runtime, MiniMax for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) and
 [MiniMax-H3-Image](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image), Pika for
 [Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex), Lakonik for [pi-H3](https://huggingface.co/Lakonik/pi-H3),
 and Comfy-Org for the [INT8 MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Our code builds on

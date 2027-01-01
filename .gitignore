@@ -33,6 +33,7 @@ dist/
 /out.*
 /actions.json
 *.mp4
+!/assets/readme/vis/virginia/ref_4.mp4
 !/comfyui/assets/**/*.mp4
 
 # Pictures: only the ones under assets/ are tracked

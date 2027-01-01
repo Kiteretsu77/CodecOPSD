@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codecopsd-magi2"
+version = "0.1.0"
+description = "Optional MAGI-2 hooks for SGLang Diffusion"
+requires-python = ">=3.10"
+
+# Install separately. The CUDA runtime and CPU mask worker require different imageio-ffmpeg versions.
+[project.optional-dependencies]
+runtime = [
+    "sglang[diffusion] @ git+https://github.com/sgl-project/sglang.git@6af44a321b9abc1199461f1805ef71d3927eb194#subdirectory=python",
+]
+codec = [
+    "torch==2.8.0",
+    "numpy",
+    "pyyaml",
+    "imageio-ffmpeg==0.7.0",
+    "codecopsd-codec @ https://github.com/Kiteretsu77/CodecOPSD/releases/download/v0.1.0/codecopsd_codec-0.1.0-cp310-abi3-linux_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "codecopsd-codec @ https://github.com/Kiteretsu77/CodecOPSD/releases/download/v0.1.0/codecopsd_codec-0.1.0-cp310-abi3-linux_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'",
+]
+
+[project.entry-points."sglang.multimodal_gen.plugins"]
+codecopsd_magi2 = "codecopsd_magi2:register"
+
+[tool.setuptools]
+py-modules = ["codecopsd_magi2"]
+# Reuse the two pure Python helpers without importing the H3 models or pipelines.
+packages = ["codecopsd_magi2_core.codec_pruning", "codecopsd_magi2_core.configs"]
+
+[tool.setuptools.package-dir]
+"codecopsd_magi2_core" = "../../src/codecopsd"
+
+[tool.setuptools.package-data]
+"codecopsd_magi2_core.configs" = ["codec_pruning.yaml"]
