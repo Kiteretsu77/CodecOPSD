@@ -25,9 +25,9 @@ g = prune(video, drop=0.7, vlm=True)            # g.keep (transformer) and g.vlm
 2. A skipped macroblock counts as no motion and no residual.
 3. A token is 2 x 2 macroblocks (32 x 32 pixels, VAE stride 16 x patch 2) in one token frame. Token frames follow the
    VAE: MiniMax-H3 (`MINIMAX_H3`) per 17-frame clip 1 frame and then 4 x 4 frames (17n + 5 frames -> 5n + 2 token
-   frames); Cosmos 3 (`COSMOS3`) 1 frame and then 4 frames each (4n + 1 frames -> n + 1). A height or width that is not a
-   multiple of 32 (Cosmos 3: 720, 1104, 540) is reflect-padded at the bottom / right to the next one. A token's
-   motion is the largest motion over its pixels and frames, its residual the largest per-frame mean |residual|.
+   frames). A height or width that is not a multiple of 32 is reflect-padded at the bottom or right to the next
+   multiple of 32. A token's motion is the largest motion over its pixels and frames, its residual the largest
+   per-frame mean |residual|.
 4. The token is dropped unless its motion reaches the motion threshold (given at 480 x 640, scaled with the square root
    of the area) or its residual exceeds the residual threshold (a picture's: given at short side 1024, scaled with the
    square root of the short side above it, see below). Never every token is dropped: at least one stays.
@@ -43,8 +43,7 @@ The settings the CodecOPSD students were trained with (`SETTINGS`, from `configs
 
 Per-condition settings (`CONDITIONS`, `keep_mask(x, kind=<name>)`): a condition named here is pruned with the video
 settings above, these entries replacing theirs. They are kept as a reference for other condition types; the
-MiniMax-H3 students use only the plain `"video"` / `"image"` settings, the Cosmos 3 students `"degradation"` for their
-blur control.
+MiniMax-H3 students use only the plain `"video"` / `"image"` settings.
 
 | `kind` | Condition | Motion (px at 480 x 640) | Mean residual | x264 preset |
 |---|---|---|---|---|

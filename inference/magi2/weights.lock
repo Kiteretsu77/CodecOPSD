@@ -1,0 +1,89 @@
+# [group  repo  revision  local directory]
+# SHA-256  bytes  repository path
+
+[base RadixArk/MAGI-2-INT4 c41208cfacf5453332f4a6c69519de0a54e5c0fd .]
+d82b6a56d632022708922fea18d9d4f08be2e9b22638319ffc711a9159f40108         3729  v1/MAGI-2-int4/base/SHA256SUMS
+17345cf941a73680d72acdde0985c82c83c8ec421ee185eec6beff34cb4d4bc2  10014163432  v1/MAGI-2-int4/base/dense-0.safetensors
+b585defea137abcb2f5168a1a14b5d1732dcdd30a955abe974ffd8809b864a96   5956859008  v1/MAGI-2-int4/base/dense-1.safetensors
+f0989c068da2a0d82a60153b454a16d739847c232cde18d706618a949322dddd   5956859048  v1/MAGI-2-int4/base/dense-2.safetensors
+034cbaf14883ae3557474a51806581e252693f4ae8ef1559871013c6692a8df5   5956859048  v1/MAGI-2-int4/base/dense-3.safetensors
+43ecec700551e7822ea49dcf27ae6a6e386a065ae42957fa7b823231feb64a79   9488531200  v1/MAGI-2-int4/base/dense-4.safetensors
+52802de62c78a286980bcf3f5f0825c030bae8b16072d0f47f3f2eb479983df6   7046431472  v1/MAGI-2-int4/base/experts-02.safetensors
+a1d9e8710a7040939f73a73778f82385cee3cf89b340038c4e6304ea44d8a7bd   7046431472  v1/MAGI-2-int4/base/experts-03.safetensors
+445f43f0806e306e6b4496df41aa25614e6ade247367e8e07569d302b36e389e   7046431472  v1/MAGI-2-int4/base/experts-04.safetensors
+5654bbb558e04251ab88aa192ad0adda91197e73dd80eadb34c34f38ecae014f   7046431472  v1/MAGI-2-int4/base/experts-05.safetensors
+bcffb86614abcd36a3cb11051a1f7726743d50acef11bac9b53990232345b70f   7046431472  v1/MAGI-2-int4/base/experts-06.safetensors
+edc115f28e189cad8400a3b0e5b4a8cb059fe6c4f1faee257aeb3bd5faaeb5f1   7046431472  v1/MAGI-2-int4/base/experts-07.safetensors
+1a128c63016d980408015236dada069d2058b96785d69182b23b09348e3e1350   7046431472  v1/MAGI-2-int4/base/experts-08.safetensors
+dd4040040f5ea14e30a0ea9295199d6a1844c22cd230c203f59e47d9e55e1a28   7046431472  v1/MAGI-2-int4/base/experts-09.safetensors
+7aadb8a83af4331706406988bd0e1fa10b5af2dd6ed7772c9562f43826c33a75   7046431480  v1/MAGI-2-int4/base/experts-10.safetensors
+b36face1fbc510e262ec54dfafb29a4b77ea04fcde980f8f1153015745916552   7046431480  v1/MAGI-2-int4/base/experts-11.safetensors
+3ceca66cfd562ec16e73e1ce4de142586b7d5f84758aea917bb00ce182576ef9   7046431480  v1/MAGI-2-int4/base/experts-12.safetensors
+a7889f11e44a894f53d48e970f63a5d1a1b1dd55773088b0abff5277caca3e8a   7046431480  v1/MAGI-2-int4/base/experts-13.safetensors
+f839653e550e004843784a709e939433d60d0a3a26224104116347e491dbd160   7046431480  v1/MAGI-2-int4/base/experts-14.safetensors
+4507e1f4840d7b024ff8bc47364dcae769927e56738c319f6785e707144bac82   7046431480  v1/MAGI-2-int4/base/experts-15.safetensors
+5b5b755113a1adb34f65c52dd42e09dbb337bcbcffc8d62d05b355fb75e8c01f   7046431480  v1/MAGI-2-int4/base/experts-16.safetensors
+cfd69a85f1c855c35f254bc8c8450d5e383693f2231a9528c2c8d4811423c94b   7046431480  v1/MAGI-2-int4/base/experts-17.safetensors
+58a0131f4b2f0b6eb63c324f9c39846e07d0b6dbcb788fcc2cbeef50dc7fff6b   7046431480  v1/MAGI-2-int4/base/experts-18.safetensors
+91488fb0bdddee51b5900f8dc656eebe1d13a2bf4f8fec55f9549af80cd9b580   7046431480  v1/MAGI-2-int4/base/experts-19.safetensors
+0762217dfbe26849fa0916d76d9cdc1a4a446e856705471d3fcc155e2a76728e   7046431480  v1/MAGI-2-int4/base/experts-20.safetensors
+379da6cc919689d6891a5764c05a1df4ce1617338584dec2ad7e93bacbcff5d8   7046431480  v1/MAGI-2-int4/base/experts-21.safetensors
+e95e4f45459da3bd111fe7f60a7c5e6283144636a366deb04380970d0aae159c   7046431480  v1/MAGI-2-int4/base/experts-22.safetensors
+3622ecaa21fd66cd3796b317304b799af3fd490ede23589968eb81948149da09   7046431480  v1/MAGI-2-int4/base/experts-23.safetensors
+c04156b231e66ccedd30a8fe39ece3bd62b78f66540c40905b6d0ad64574c617   7046431480  v1/MAGI-2-int4/base/experts-24.safetensors
+427e787d1327ec31af76fbe3e3b2189c7a42a97bdb51923646305f3255aaa69c   7046431480  v1/MAGI-2-int4/base/experts-25.safetensors
+67dd20303e4d507907ae04cbb8fdaca1793f5cdbc3627e7612cb6b71807fe19a   7046431480  v1/MAGI-2-int4/base/experts-26.safetensors
+a6d2e2f5f7f9b4c9fe0b28459fb437a16560836de7e9040b80dda38e4557d90c   7046431480  v1/MAGI-2-int4/base/experts-27.safetensors
+058b4cdda6709cc571dc907afc64e19a4d17cf4a77c0b14c32745fd8bd420a7c   7046431480  v1/MAGI-2-int4/base/experts-28.safetensors
+c2f7ecbbd3e02c8607ba7ca718b91c146daa2b064556c33bb91be62bebb015ae   7046431480  v1/MAGI-2-int4/base/experts-29.safetensors
+db2a5f56a2442b9119a61482ad3576f8e4301b2de6a4698217280c643c9b8213   7046431480  v1/MAGI-2-int4/base/experts-30.safetensors
+3cbb562f6e5768af1c8c97b39e2a1b66dc6b09114752ee9822368555af9d7eba   7046431480  v1/MAGI-2-int4/base/experts-31.safetensors
+4192db07f6c6b6d4ab481d70bad5964eec2a351eba792624f5f142be32698b65   7046431480  v1/MAGI-2-int4/base/experts-32.safetensors
+dc67c6c2bf9162c6fd707ecc41894f5f4ca89c0a476327f1ec8f359d91567f21   7046431480  v1/MAGI-2-int4/base/experts-33.safetensors
+17c5e462e020c0063e07e67006d518dc8fb9a2ac9c2b6d8d843c7a708ad07d06   7046431480  v1/MAGI-2-int4/base/experts-34.safetensors
+62651a59e6d68ba2c44e6cdc0b2194333f4050b47cddfb0dbe75982d65223b7e   7046431480  v1/MAGI-2-int4/base/experts-35.safetensors
+82d4bedcc2813f9731e0bbddb1e0d550b39edbee54aa9a84cbabdd473e367b11   7046431480  v1/MAGI-2-int4/base/experts-36.safetensors
+87b5b250309a464a0d9d9667fa8563a7f7cb5ea944dff5b65dde55c9ec4e69a7   7046431480  v1/MAGI-2-int4/base/experts-37.safetensors
+805a790f96251287f2f93660761b97739b1fece5d708ad48bda1bb5963758da5        68928  v1/MAGI-2-int4/base/model.safetensors.index.json
+
+[base sand-ai/MAGI-2 b2622a9d6c127c66ca73d28a73fdd7050f9e171c v1/MAGI-2-int4/base]
+5a8b278f115f7dc8e4ef2a3a6b3e49037e380383d6c8f2d9e715eaa44098ff2d          672  audio_latent_stats.safetensors
+
+[base Qwen/Qwen3.5-27B 81a287ca484a5e71148f5beb7f367bb5286d70f9 v1/MAGI-2-int4/text_encoder]
+a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715         7756  chat_template.jinja
+f8d190c5b89c1521220f935d2567a587d6e291ed69066a45a106560b05a2174c         4134  config.json
+303aba891d66ab63908a7b3cc9163bcb835fdf8b9f6301c73216f3f1eb3992dd          244  generation_config.json
+a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d      3353259  merges.txt
+9019228d172c87d5603266c2d56672d119e838facffa164de803a1ebf0d716d2   5263851872  model.safetensors-00001-of-00011.safetensors
+890ef00c920b01c1c02755088c8d8ca5cdd6a1faa2a9a729eecd00857648b411   5347741440  model.safetensors-00002-of-00011.safetensors
+8aca03689ad0717fb91455809a6670eecca818bea8c0b6bd3a591a8807cc3223   5347741504  model.safetensors-00003-of-00011.safetensors
+20f539430c60fa611b3522b8408749a080b63f1fe034e551a6539ef864ca079a   5347741504  model.safetensors-00004-of-00011.safetensors
+57a0c074c654f05fc2d6b5112eeec387ac04986e928e42f502993e69aa03a49d   5347741504  model.safetensors-00005-of-00011.safetensors
+cfa4e6fbfc600854ef6c8e5465d0a1e43832a64b5e539f1e880333e3b1086703   5347741504  model.safetensors-00006-of-00011.safetensors
+d426963325b2319cb9e1442bc8b89b9a7748a8f7a907aa4041c11531cda6b014   5347741496  model.safetensors-00007-of-00011.safetensors
+fe60dbb9d25354c4eb2a9a59d9b1afd07741c8bebab5870f5eea6eadb4cf9a06   5368714128  model.safetensors-00008-of-00011.safetensors
+71a153d882242734a1fc7e000734727f00f6ec8ca70b044f5e44fcf97736ef8f   5347745520  model.safetensors-00009-of-00011.safetensors
+146745698b9f21940e2982beb1816a0eef3b80d77ab9cd884695b9a08c2697eb   5347749200  model.safetensors-00010-of-00011.safetensors
+d947ce7483c4109b55039f1359f4494d22390cf123568100abd89816802f097d   2148512760  model.safetensors-00011-of-00011.safetensors
+b3737e9d00bda0e37f0b873629d98bf9b407bef35735b9193c23d9844bcc96a6       126601  model.safetensors.index.json
+27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516          390  preprocessor_config.json
+5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42     12807982  tokenizer.json
+316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8        16710  tokenizer_config.json
+7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13          385  video_preprocessor_config.json
+ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003      6722759  vocab.json
+
+[base Wan-AI/Wan2.2-TI2V-5B 921dbaf3f1674a56f47e83fb80a34bac8a8f203e v1/MAGI-2-int4/vae]
+20eb789667fa5e60e7516bf509512f6cb61f01b0aa0695eadaea930c13892b36   2818839170  Wan2.2_VAE.pth
+
+[base earlab/EAR_VAE 5950873f1bca6d105fb873af8b68f43b05380093 v1/MAGI-2-int4/ear_vae]
+0362dc7e96566869747dbe079b0a6d71c090b0a3a5d5077779e7be17c096d9d5    591453838  pretrained_weight/ear_vae_44k.pyt
+
+[base sand-ai/MAGI-2-TurboVAED e71461270f40d2d3f0105961213ba959e06d668b v1/MAGI-2-int4/turbo_vae]
+5d0a43babc4e07a02409e407d58dac17b53fbab8f963fa9da981eaa2e5925c90          700  config.json
+7cb0c2478cbfa51d34634a290cbb17b4f8225708370d0f21d3f468d20c542b94    428501176  model.safetensors
+
+[lora HikariDawn/CodecOPSD-MAGI-2 1bafc3cb60668d858714437fb61adaccb71ee7bd adapters]
+d0d03bd05570d87a0ecadce9bf1c79ebf96c06bfcbe9acde5af751bea4cc4a8b   1774259288  codecopsd_magi2_v0.1.safetensors
+
+[dmd2 Alissonerdx/MAGI-2-ComfyUI bfa42368ea1f95ad3432900b1d54d5f15e555e54 adapters]
+585b6825aece1ddd41f399cbbce8c6ce0b1e72c09ab2717adb2a31f92e521091    113280072  loras/magi2_dmd2_v3_4-6step_WIP_g0042.safetensors

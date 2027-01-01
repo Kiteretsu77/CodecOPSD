@@ -55,21 +55,54 @@ done
 
 ### Weights
 
-Assemble [RadixArk MAGI-2 GPTQ INT4 V1](https://huggingface.co/RadixArk/MAGI-2-INT4#using-v1) and the companion
-components following the upstream instructions. Point `MAGI2_MODEL` at the folder containing `base/`,
-`text_encoder/`, `vae/`, `ear_vae/`, and `turbo_vae/`. Visual references require `vae/Wan2.2_VAE.pth`.
-
-For `compress` mode, download [the v0.1 adapter](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2/blob/main/codecopsd_magi2_v0.1.safetensors)
-and set `MAGI2_LORA` to its local path.
+Run this from the repository root after [setup](#setup). Choose a disk with **at least 360 GB free**.
+Set `MAGI2_ROOT` to a directory on that disk. Both modes use the same GPTQ INT4 V1 files.
+**Already have the base?** Append `--only lora` to the last line and point `MAGI2_MODEL` at your existing base.
 
 ```bash
-export MAGI2_MODEL=/path/to/v1/MAGI-2-int4
-# Student only
-export MAGI2_LORA=/path/to/codecopsd_magi2_v0.1.safetensors
+MAGI2_PYTHON="$PWD/inference/magi2/.venv/runtime/bin/python"
+export MAGI2_ROOT="$PWD/models/magi2"
+export MAGI2_MODEL="$MAGI2_ROOT/v1/MAGI-2-int4"
+export MAGI2_LORA="$MAGI2_ROOT/adapters/codecopsd_magi2_v0.1.safetensors"
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT"
 ```
 
-Use a local exported MAGI-2 `.safetensors` adapter with `rank` and `alpha` metadata. The launcher does
-not fetch any weights. MiniMax-H3 adapters and optimizer checkpoints are incompatible.
+The [downloader](../inference/magi2/download.py) fetches **70 files (352.24 GB)** one at a time.
+The [manifest](../inference/magi2/weights.lock) pins each repository revision, file size and SHA-256.
+The launcher only reads local files. It does not download weights during inference.
+
+**Interrupted download.** Keep the directory and its `.cache/huggingface` metadata. Repeat the last command
+in the same shell. In a fresh shell, repeat the block with the same `MAGI2_ROOT`. The downloader checks
+existing files, retries temporary network errors and requests the missing bytes when the server supports
+HTTP ranges. If a file fails verification, move that file aside and rerun. Other files stay in place.
+
+**Partial downloads and verification.** Set the four variables above, then choose one command.
+
+```bash
+# Preview the file list and total size without downloading.
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --dry-run
+# Teacher only, including the companion components (350.47 GB).
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --only base
+# CodecOPSD v0.1 only (1.77 GB).
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --only lora
+# Verify the full set offline. Append --only base or --only lora for a partial set.
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --verify
+```
+
+| Source | Local path |
+| :--- | :--- |
+| [RadixArk MAGI-2 GPTQ INT4 V1](https://huggingface.co/RadixArk/MAGI-2-INT4#using-v1) · 41 shards, index and checksums | `$MAGI2_MODEL/base/` |
+| [Sand AI audio statistics](https://huggingface.co/sand-ai/MAGI-2) · only this file from the BF16 repository | `$MAGI2_MODEL/base/audio_latent_stats.safetensors` |
+| [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) · VLM and processor | `$MAGI2_MODEL/text_encoder/` |
+| [Wan2.2 VAE](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) · visual reference encoder | `$MAGI2_MODEL/vae/Wan2.2_VAE.pth` |
+| [EAR VAE](https://huggingface.co/earlab/EAR_VAE) · audio codec | `$MAGI2_MODEL/ear_vae/pretrained_weight/ear_vae_44k.pyt` |
+| [MAGI-2 TurboVAED](https://huggingface.co/sand-ai/MAGI-2-TurboVAED) · video decoder | `$MAGI2_MODEL/turbo_vae/` |
+| [CodecOPSD v0.1](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2/blob/main/codecopsd_magi2_v0.1.safetensors) · student only | `$MAGI2_LORA` |
+
+For manual assembly, follow the [SGLang component layout](https://docs.sglang.io/cookbook/diffusion/SandAI/MAGI-2#prepare-the-checkpoint).
+Point `MAGI2_MODEL` at the directory containing all five subdirectories. Use an exported MAGI-2 `.safetensors`
+adapter with `rank` and `alpha` metadata. H3 adapters and optimizer checkpoints are incompatible.
+The [base and adapter licenses](../README.md#license) apply. The six-step DMD2 adapter is optional and downloads separately.
 
 ## References
 
@@ -123,7 +156,8 @@ DMD2 is a separate dependency with its own terms. The command below uses the sam
 and six Euler steps on both sides.
 
 ```bash
-export MAGI2_DMD2=/path/to/magi2_dmd2_v3_4-6step_WIP_g0042.safetensors
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --only dmd2
+export MAGI2_DMD2="$MAGI2_ROOT/adapters/loras/magi2_dmd2_v3_4-6step_WIP_g0042.safetensors"
 args=(--model "$MAGI2_MODEL" --prompt-file prompt.txt
       --reference subject.jpg --reference scene.jpg --reference motion.mp4
       --width 864 --height 480 --frames 121 --fps 12.5 --steps 6 --seed 202
@@ -146,7 +180,7 @@ resize its own inputs. Both modes always encode all reference videos at 12.5 fps
 
 ### Virginia at the gas station
 
-The [README comparison](../README.md#virginia) is an earlier **rank-64, 8-step preview**. The commands below run **16 steps** by default. The preview uses three images (mean 1136 × 939 after preprocessing)
+The [Teacher](../assets/readme/vis/virginia/out_0.webp) and [student](../assets/readme/vis/virginia/out_1.webp) previews use the earlier **rank-64, 8-step** setup. The commands below run **16 steps** by default. The preview uses three images (mean 1136 × 939 after preprocessing)
 and one motion clip (896 × 512, 121 frames at 12.5 fps). Both outputs match the clip’s 9.68 s duration.
 Each contains 242 frames at 25 fps, including one copy of the final decoded frame.
 
@@ -178,7 +212,7 @@ tokens the codec keeps. For the original inputs, set `MAGI2_EXAMPLE` to a direct
 with your original file paths.
 
 For the full command, save this prompt as `virginia.txt`. Supply the shirt, can, gas station and
-motion clip in that order. The README animations are silent, downscaled previews.
+motion clip in that order. Both animations are silent, downscaled previews.
 
 ```text
 Edit ref_4 in one continuous handheld shot. Preserve the woman's face, hair, lip movements, gestures, timing, and camera movement. Replace her black graphic shirt with the navy T-shirt in ref_1, with VIRGINIA printed across the chest in large orange letters. Replace the blue drink can with the pastel pink peach KIRA can from ref_2. Keep the same pink can when she rotates it, sets it down on the ledge and points behind her. Replace the convenience store in the background with the gas station from ref_3. Change night to a bright sunny afternoon. Preserve the original framing of the action. Natural outdoor ambience.

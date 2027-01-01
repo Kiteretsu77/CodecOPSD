@@ -38,8 +38,6 @@ CONDITIONS = _CONFIG["conditions"]
 # Token frames of the VAE: (pixel frames per token frame after the first frame, frames after which that pattern
 # restarts). MiniMax-H3 encodes 17-frame clips, each one frame then 4 x 4 frames (17n + 5 frames -> 5n + 2 token frames).
 MINIMAX_H3 = (4, 17)
-# Cosmos 3 (its video VAE): one frame, then 4 frames per token frame, with no clip restart (4n + 1 frames -> n + 1).
-COSMOS3 = (4, None)
 FPS = _CONFIG["encode"]["fps"]
 DECODE_THREADS = min(8, os.cpu_count() or 1)
 PRIORITY_DROP = _CONFIG["priority_drop"]["video_default"]
@@ -83,8 +81,7 @@ def to_rgb24(condition):
     """Video [T, 3, H, W] or image [3, H, W], float in [-1, 1] or uint8 -> uint8 RGB frames [T, H', W', 3] on the
     condition's device, rounded as the students were trained (elementwise float32 maths: the same bytes on the GPU and
     on the CPU). A height or width that is not a multiple of 32 is reflect-padded at the bottom / right to the next
-    one (H', W'), as the Cosmos 3 students were trained: the transformer pads such a latent grid to whole tokens, and
-    the partial last token row / column is pruned from the reflected pixels."""
+    one (H', W'). The partial last token row or column is pruned from the reflected pixels."""
     frames = condition[None] if condition.ndim == 3 else condition
     if frames.dtype != torch.uint8:
         frames = frames.float().clamp(-1, 1).add(1).mul(127.5).round().to(torch.uint8)
@@ -105,7 +102,7 @@ def keep_mask(condition, kind="video", grid=MINIMAX_H3, drop=None):
             multiples of 32, or reflect-padded to them (`to_rgb24`).
         kind: "video", or a condition named in the config's `conditions` (its own settings); an image is always
             "image".
-        grid: token frames of the VAE (`MINIMAX_H3`, `COSMOS3`).
+        grid: token frames of the VAE (defaults to `MINIMAX_H3`).
         drop: videos only. None: the threshold decision; a float in (0, 1): priority drop of exactly that share of
             the tokens, or with `priority_drop.select: max` the threshold decision when it already drops more
             (`PRIORITY_DROP` = 0.70 is the default of the pipeline).

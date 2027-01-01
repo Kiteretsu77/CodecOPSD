@@ -80,14 +80,14 @@ token of every reference is always kept.
 ## 2. Match your token grid
 
 Codec pruning works on 16 x 16 macroblocks and reduces them to tokens of 32 x 32 pixels (2 x 2 macroblocks: a VAE with
-spatial stride 16 and a patch size of 2, as MiniMax-H3 and Cosmos 3). In time it follows the VAE through `grid` =
+spatial stride 16 and a patch size of 2, as in MiniMax-H3). In time it follows the VAE through `grid` =
 (frames per token frame after the first, frames per VAE clip or `None`), and `frame_groups(num_frames, grid)` gives
 the first pixel frame of every token frame:
 
 | VAE | `grid` | Frames -> token frames |
 |---|---|---|
 | MiniMax-H3 (17-frame clips: 1 + 4 x 4 frames) | `MINIMAX_H3 = (4, 17)` | 17n + 5 -> 5n + 2 |
-| Cosmos 3 and other 4x temporal VAEs (1 + 4n frames, no clip restart) | `COSMOS3 = (4, None)` | 4n + 1 -> n + 1 |
+| 4x temporal VAEs (1 + 4n frames, no clip restart) | `(4, None)` | 4n + 1 -> n + 1 |
 
 A height or width that is not a multiple of 32 is reflect-padded at the bottom / right (`to_rgb24`). A token's motion
 is the largest motion vector over its pixels and frames, its residual the largest per-frame mean |luma residual|.

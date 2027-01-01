@@ -14,7 +14,6 @@ dist/
 # Base models and LoRA weights (downloaded)
 /models
 /weights
-/Cosmos3-Nano
 /FastH3-Omni-8step
 /MiniMax-H3
 /MiniMax-H3-Image

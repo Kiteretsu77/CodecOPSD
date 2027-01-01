@@ -42,8 +42,7 @@ kinds:                  # the two forms a reference or condition is pruned in
 
 # Per-condition settings: a condition named here is pruned with its form's settings above, these entries replacing
 # theirs (`keep_mask(condition, kind="motion_track")`). A condition not named here uses its form as is.
-# The MiniMax-H3 students use only the plain `video` / `image` settings; the Cosmos 3 students use `degradation` for
-# their blur control (configs/cosmos3.yaml).
+# The MiniMax-H3 students use only the plain `video` / `image` settings.
 conditions:
   motion_track:                       # sparse point tracks: small markers that move a little
     motion_px: 1.0

@@ -13,7 +13,6 @@ One-line inference on a bundled example, or on your own inputs (run from the rep
     python inference/generate.py minimax_h3_image                      # MiniMax-H3-Image, compress mode: line art to a photo
     python inference/generate.py minimax_h3_image --prompt "..." --image a.png --image b.png --out out.png
     python inference/generate.py minimax_h3_ref2va --help              # every flag of a model
-    python inference/generate.py cosmos3 --model Cosmos3-Nano ...      # Cosmos 3 (Nano): every flag given
 
 The released model and the example media are downloaded on first use (`models/`, `assets/examples/refs/`; README: Quick
 Start; `--no-download` turns it off); `--model` / `--lora` override the paths. The text encoder (VLM) is downloaded
@@ -46,10 +45,8 @@ def main(argv=None):
     from codecopsd.download import ALIASES, ensure, ensure_vlm_fp8, lora_path, model_dir
 
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] == "cosmos3":  # no bundled examples: every flag given (inference/cli/cosmos3.py)
-        return importlib.import_module("inference.cli.cosmos3").main(argv[1:])
     if not argv or ALIASES.get(argv[0], argv[0]) not in MODELS:
-        raise SystemExit(__doc__ + f"\nmodels: {', '.join(MODELS)}, cosmos3")
+        raise SystemExit(__doc__ + f"\nmodels: {', '.join(MODELS)}")
     name, user = ALIASES.get(argv[0], argv[0]), argv[1:]  # an older key still works (codecopsd.download.ALIASES)
     cfg = MODELS[name]
     cli = importlib.import_module(f"inference.cli.{cfg['cli']}")

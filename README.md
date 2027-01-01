@@ -51,9 +51,9 @@ the <a href="https://kiteretsu77.github.io/CodecOPSD_website/" target="_blank" r
 
 ## <a name="visualization"></a> Visualization 🎬
 
-**Teacher** = the released model, every condition token.<br>
+**Teacher** = the model and sampler listed for each example, with all reference tokens.<br>
 **+ CodecOPSD** (student) = the same model with codec pruning and the CodecOPSD LoRA.<br>
-Each pair uses the same prompt, references, seed, and sampling schedule. Times measure denoising only.
+Each pair uses the same prompt, references, seed, and sampling schedule. Speedups refer to denoising. Full request times are labeled separately.
 
 ### MiniMax-H3 Ref2VA (reference-to-video generation)
 
@@ -109,17 +109,38 @@ logo printed on the mug.
 
 ### MAGI-2 (reference-to-video generation)
 
-<a name="virginia"></a>**Virginia at the gas station** · 3 pictures + 1 video → 896 × 512, 242 frames at 25 fps, 9.68 s, 8-step preview, 8 × H100 (80 GB each).<br>
-Turn a nighttime selfie into a sunny afternoon at a gas station. Replace the shirt and drink can while keeping the hand gestures and camera movement.<br>
-<sub>GPTQ INT4 · seed 202 · earlier rank-64 student at update 1,000 · no first-frame or audio reference · [Prompt and settings](docs/magi2.md#virginia-at-the-gas-station) · [Model page](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2)</sub>
+<a name="magi2-duel"></a>**Duel under the stars** · 2 images + 3 videos → 896 × 512, 102 frames at 25 fps, 4.08 s · 16 steps · 8 × H100 (80 GB each).<br>
+Two portraits define the fighters. Three clips guide the choreography, the camera move and the golden sparks.<br>
+<sub>GPTQ INT4 · CodecOPSD v0.1 · 70,912 → 18,972 visual reference tokens (−73.2%) · **2.40× denoising speedup**</sub>
 
-| Shirt | Drink can | Gas station | Source motion |
-|:---:|:---:|:---:|:---:|
-| <img src="assets/readme/vis/virginia/ref_1.jpg" width="100%" alt="Navy Virginia shirt"><br><sub>1024 × 1024</sub> | <img src="assets/readme/vis/virginia/ref_2.jpg" width="100%" alt="Pink KIRA can"><br><sub>1024 × 1024</sub> | <img src="assets/readme/vis/virginia/ref_3.jpg" width="100%" alt="Gas station in daylight"><br><sub>1360 × 768</sub> | <img src="assets/readme/vis/virginia/ref_4.webp" width="100%" alt="Woman turning a can at night"><br><sub>896 × 512 · 121 frames at 12.5 fps</sub> |
+<img src="assets/readme/vis/magi2_duel/duel.webp" width="100%" alt="Five references above synchronized results of a duel under the stars. Teacher on the left, 84.79 s. CodecOPSD on the right, 35.30 s.">
 
-| Teacher (all tokens)<br><sub>83.98 s · 67,824 visual reference tokens</sub> | **+ CodecOPSD** · **1.68× denoising speedup**<br><sub>50.08 s · 19,922 visual reference tokens (−70.6%)</sub> |
-|:---:|:---:|
-| <img src="assets/readme/vis/virginia/out_0.webp" width="100%" alt="MAGI-2 teacher edit with all reference tokens"> | <img src="assets/readme/vis/virginia/out_1.webp" width="100%" alt="The same edit with CodecOPSD at step 1,000"> |
+<details>
+<summary>Prompt, reference timing and measurements</summary>
+
+| Input | Role | Size after preprocessing | Timing |
+| :--- | :--- | :--- | :--- |
+| `ref_1`, `ref_2` | White-robed and dark-robed fighters | 1024 × 1024 each | 2 images |
+| `ref_3` | Choreography | 896 × 512 | 51 frames at 12.5 fps + 2 tail copies for the VAE |
+| `ref_4` | Camera path | 896 × 512 | 51 frames at 12.5 fps + 2 tail copies for the VAE |
+| `ref_5` | Sparks | 896 × 512 | 25 frames at 12.5 fps, ends at 2.00 s |
+
+Both runs use SGLang with GPTQ INT4, seed 202, 16 Euler steps and guidance scale 1. We used no first-frame conditioning, reference audio, DMD2 or Cache-DiT.
+The synchronized preview shows the first 4.08 s of the motion and camera clips, omitting the two padding frames.
+Each output contains 101 decoded frames and one repeated final frame. The preview is silent and scaled down.
+
+> A single continuous cinematic shot under a starry night sky. The dark-robed fighter from ref_2 on the left faces the silver-haired fighter in white from ref_1 on the right. They match the two performers in ref_3 beat for beat. They trade fast punches and parries. Two golden spark effects use the look of ref_5. At the first parry, a burst of gold sparks sprays from their touching forearms and quickly fades. The dark-robed fighter kicks high and the white-robed fighter blocks, then lifts a knee. At three seconds the dark-robed fighter bends low and sweeps one leg backwards as the white-robed fighter jumps over it. During this sweep a second, larger crescent of golden sparks trails the sweeping boot, skims across the stone floor and scatters into fading embers. The white-robed fighter lands and they are still exchanging close-range strikes as the shot ends. Use just the camera path of ref_4, a gentle arc to the right around the midpoint of the two fighters in one continuous wide shot. The distant stars drift steadily to the right behind them. Keep both fighters in view throughout. Their feet kick up bright white dust on the dark stone ground.
+
+| One warm request per model | Teacher | + CodecOPSD v0.1 |
+| :--- | ---: | ---: |
+| Denoising | 84.79 s | 35.30 s |
+| Full request | 88.32 s | 38.72 s |
+
+The evaluation used precomputed masks. Request time excludes model loading, warmup and mask preparation.
+
+</details>
+
+[Download MAGI-2 weights](docs/magi2.md#weights) · [Inference](#magi2-inference) · [Model card](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2)
 
 ### 16 conditions, mixed together
 
@@ -152,15 +173,14 @@ on its own rollouts from the teacher, which sees every condition token:
   [ComfyUI](comfyui/README_H3_Image.md).
 - **2026-12-28** · The [H3 V1.5 weights for MiniMax-H3 Ref2VA](https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA#weights) are available under the [MiniMax H3 Community License](#license). We trained the LoRA jointly on audio and video with Pika H3 Flex using a broader mix of anime, live-action footage, and gameplay.
 - **2026-12-28** · We released the [H3 V1.5 training code for Ref2VA](train/README.md) under the [Apache License 2.0](LICENSE). The training dataset release date is TBD.
-- **2026-12-31** · Added [MAGI-2 reference-to-video inference](#magi2-inference) with CodecOPSD.
-- [ ] Extend to Cosmos 3 Nano
+- **2027-01-01** · Added [MAGI-2 reference-to-video inference](#magi2-inference) with CodecOPSD.
 - [ ] Extend to Qwen-Image 2.1
 - [ ] Extend to FLUX 3 Image Klein
 
 ## <a name="magi2"></a> What's new in MAGI-2
 
-1. **Reference-to-video generation.** Use `ref_1`, `ref_2`, and `ref_3` to assign a subject, a scene, and a
-   camera move to different inputs. Reference images guide appearance without fixing the first frame.
+1. **Reference-to-video generation.** `ref_1`, `ref_2` and so on follow the order of the `--reference` arguments.
+   Describe each input’s role in the prompt. Reference images guide appearance without fixing the first frame.
 2. **Visual reference pruning.** The VLM sees every reference. CodecOPSD reduces the image and video reference
    tokens in the DiT while preserving their positions. Text, audio, and target video tokens stay intact.
 3. **CodecOPSD v0.1.** The rank-128 adapter updates attention, shared MLPs, video-specific MLP slices and
@@ -189,10 +209,10 @@ Both versions work with [automatic scope selection](#lora-scope).
 
 ## <a name="installation"></a> Installation 🔧
 
-**MAGI-2** has a [separate installation](docs/magi2.md#setup) for SGLang and the CPU codec worker.
+**MAGI-2** uses a [separate installation](docs/magi2.md#setup) and [weight download](docs/magi2.md#weights).
 The commands below install **MiniMax-H3**.
 
-Linux x86_64, Python 3.12, and an NVIDIA GPU with 80 GB or more (141 GB or more keeps every model on the GPU). On a
+Use Linux x86_64, Python 3.12 and an NVIDIA GPU with at least 80 GB for standard H3 inference. On a
 12 to 32 GB GPU with 64 GB of CPU memory, optimized for the RTX 3090, 4090 and 5090, video runs at 480p: see
 [Consumer GPUs](#consumer_gpus).
 
@@ -204,12 +224,14 @@ pip install -e ".[app]"                 # PyTorch 2.8, diffusers 0.43, transform
 
 - `transformers` 5.14.1 and `imageio-ffmpeg` 0.7.0 are pinned: the LoRAs were trained on that text encoder's vision
   features, and the x264 build is part of codec pruning.
-- The models download on first use (see [Quick Start](#quick_start)); `python -m codecopsd.download` downloads them ahead
-  (`--dry-run` lists them and their sizes).
+- The H3 demos download their weights on first use. To download them in advance, run `python -m codecopsd.download`.
+  Add `--dry-run` to list the files and their sizes.
 
 ## <a name="quick_start"></a> Quick Start ⚡
 
-We also built a demo optimized for Hugging Face Spaces:
+For MAGI-2, go to [setup and inference](#magi2-inference). The Gradio demos below use MiniMax-H3.
+
+Our Hugging Face Space
 [CodecOPSD-H3-Ref2VA](https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA) generates a 5-second 480p video
 from multiple reference pictures and videos in about 30 seconds end to end.
 
@@ -296,18 +318,36 @@ Instructions:
 
 ### <a name="magi2-inference"></a> MAGI-2 (reference-to-video generation)
 
-**Hardware.** The original inference runs used **8 × H100 GPUs (80 GB each)** on one node. This launcher
-requires eight GPUs. The new plugin still needs an end-to-end GPU test.
+**Hardware.** We measured the [duel](#magi2-duel) on **8 × H100 GPUs (80 GB each)** with our evaluation runtime
+and precomputed masks. The packaged launcher builds masks during inference and requires eight GPUs on one node.
+End-to-end GPU validation of the packaged plugin is pending.
 
-**Default output.** 896 × 512 (MAGI-2 16:9 preset), 25 fps, 16 steps. The VAE decodes 121 frames. SGLang repeats the last
-frame for a total of 122 frames (4.88 s).
+**Default output.** 896 × 512 at 25 fps, 16 Euler steps. With `--frames 121`, SGLang adds one copy of the last
+decoded frame for a total of 122 frames (4.88 s). To match the [duel](#magi2-duel), use `--frames 101` for 102 output frames (4.08 s).
 
-Follow the [MAGI-2 setup](docs/magi2.md#setup) first. Both modes use the same GPTQ INT4 base, prompt, references,
-and seed. For the student, download the [MAGI-2 CodecOPSD v0.1 LoRA](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2#weights) and set `MAGI2_LORA` to its local path.
+**Download weights.** Run the [isolated MAGI-2 setup](docs/magi2.md#setup) once. Use Bash from the repository root.
+
+- **Full download (352.24 GB).** Choose a disk with at least 360 GB free for `MAGI2_ROOT`. This includes the GPTQ INT4 V1
+  base, companion components and [CodecOPSD v0.1 LoRA](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2#weights).
+- **LoRA only (1.77 GB).** If you have the [assembled base](docs/magi2.md#weights), set `MAGI2_MODEL` to its directory
+  and append `--only lora` to the download command below.
 
 ```bash
 MAGI2_PYTHON="$PWD/inference/magi2/.venv/runtime/bin/python"
-# ref_1 is the subject, ref_2 the setting and ref_3 the motion.
+export MAGI2_ROOT="$PWD/models/magi2"
+export MAGI2_MODEL="$MAGI2_ROOT/v1/MAGI-2-int4"
+export MAGI2_LORA="$MAGI2_ROOT/adapters/codecopsd_magi2_v0.1.safetensors"
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT"
+```
+
+If interrupted, rerun the same command with the same directory and options. The downloader checks SHA-256 before
+reusing files. See [download options and offline verification](docs/magi2.md#weights).
+
+**Run inference.** This example uses two images and one video. Save the [example prompt](docs/magi2.md#references)
+as `prompt.txt` and replace the three filenames below with your own. Use fresh output paths for each run.
+
+```bash
+# ref_1 supplies the subject, ref_2 the setting and ref_3 the camera movement.
 args=(--model "$MAGI2_MODEL" --prompt-file prompt.txt
       --reference subject.jpg --reference scene.jpg --reference motion.mp4
       --width 896 --height 512 --frames 121 --fps 25 --steps 16 --seed 202)
@@ -318,8 +358,7 @@ args=(--model "$MAGI2_MODEL" --prompt-file prompt.txt
 ```
 
 For a six-step comparison, use [DMD2 with and without the v0.1 adapter](docs/magi2.md#six-step-dmd2-and-codecopsd).
-See [the example prompt and input conventions](docs/magi2.md#references). Add `--dry-run` to check the command
-without loading weights.
+A generation `--dry-run` reads the prompt and prints the command. Use the [download verifier](docs/magi2.md#weights) to check weights.
 
 ### MiniMax-H3
 
@@ -377,14 +416,14 @@ video = pipe(
 export_to_video(video, "output.mp4", fps=24)
 ```
 
-| Setting | Flag | Default (as the demo) |
+| Setting | Flag | Standard CLI default |
 |---|---|---|
 | Output size, height x width | `--height`, `--width` | 480 x 832 (480p); 768 x 1344 = 768p |
 | Frames, 24 fps, 17n + 5 | `--frames` | 124 (5.2 s), up to 243 |
 | Seed | `--seed` | 42 |
 | [LoRA scope](#lora-scope) | `--lora-scope` | `auto` (also `reference` and `all`) |
-| Sampler | `--sampler` | `pika`: Pika H3 Flex, 6 steps (`base`: 50 steps) |
-| Video references | `--video-drop` | `0.7`: drop 70 % (recommended) |
+| Sampler | `--sampler` | `pika`: Pika H3 Flex, 6 calls (`base`: 50 schedule points, 49 calls) |
+| Video references | `--video-drop` | `0.7`: drop at least 70% by default. Use `--video-drop-select exact` for a fixed share. |
 | Codec thresholds, videos | `--video-thresholds MOTION_PX RESIDUAL` | 5.0 1.0 |
 | Codec thresholds, pictures | `--picture-thresholds MOTION_PX RESIDUAL` | 4.0 1.5 |
 | Text encoder pruning | `--vlm-drop`, `--vlm-scale` | pictures: the thresholds x 0.25; videos: the transformer's tokens |
@@ -392,7 +431,7 @@ export_to_video(video, "output.mp4", fps=24)
 | Attention | `--attention` | `auto`: cuDNN on H100 / H200 / B200, SDPA on A100 |
 | GPU placement | `--offload` | `auto`: every model on the GPU from 150 GB, else one at a time |
 | GPU memory | `--gpu-memory` | the GPU's own; a smaller number caps the process to it, to check that a run fits |
-| Time per stage | `--stats` | off: prints where the seconds went, stage by stage |
+| Time per stage | `--stats` | Off by default. Pass the flag to print per-stage times. |
 | Mode | `--mode` | `compress`: CodecOPSD (`baseline`: the teacher, every token) |
 
 Bundled video examples: every folder in `assets/examples/minimax_h3_ref2va/` (`dog_frisbee`, `dolly_zoom_desert`, `wolf`,
@@ -435,7 +474,7 @@ image = pipe(
 image.save("output.png")
 ```
 
-| Setting | Flag | Default (as the demo) |
+| Setting | Flag | Standard CLI default |
 |---|---|---|
 | Output size, height x width | `--height`, `--width` | the first picture's aspect ratio on the 2048 x 2048 area |
 | Steps | | the released 6-step grid |
@@ -452,12 +491,12 @@ Bundled image examples: every folder in `assets/examples/minimax_h3_image/` (`de
 
 </details>
 
-### Extra acceleration merged in this repo
+### <a name="extra-acceleration-merged-in-this-repo"></a> Extra acceleration for MiniMax-H3 Ref2VA
 
 <details>
-<summary>Every extra acceleration (on by default), few-step samplers</summary>
+<summary>Standard CLI settings and sampler options</summary>
 
-On top of CodecOPSD (codec pruning and the CodecOPSD LoRA), every item below is merged into this repo and on by default:
+These defaults apply to the standard MiniMax-H3 Ref2VA CLI in `compress` mode. MAGI-2 uses its own [inference settings](#magi2-inference).
 
 - Text encoder (VLM) pruning: it reads the kept vision tokens
 - Few-step sampler: Pika H3 Flex, 6 steps
@@ -465,41 +504,41 @@ On top of CodecOPSD (codec pruning and the CodecOPSD LoRA), every item below is 
 - Video VAE decoder in bf16
 - AdaLN as per-timestep tables: less GPU memory, same output
 - Attention kernel per GPU: cuDNN on H100 / H200 / B200, SDPA on A100
-- GPU placement: every model resident from 150 GB, else model offload or block streaming (`--offload`)
-- 12 to 32 GB GPUs: the extreme path with its own transformer choices ([Consumer GPUs](docs/consumer_gpus.md))
+- With `--offload auto`, all models stay on the GPU from 150 GB. Smaller GPUs load one model at a time.
+  The standard Gradio demos default to `--offload model`. For 12–32 GB GPUs, see the separate [consumer GPU path](docs/consumer_gpus.md).
 
-| `--sampler` | Files (next to `MiniMax-H3-Ref2VA/`) | Steps |
+| `--sampler` | Files (next to `MiniMax-H3-Ref2VA/`) | Transformer calls |
 |---|---|---|
 | `pika` (default) | [Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex) `Pika-H3-Flex/ref2va/adapter.safetensors` | 6 |
-| `base` (baseline) | none | 50 |
+| `base` (baseline) | none | 49 |
 
-Pika H3 Flex reproduces its release bit for bit. Codec pruning runs on the CPU while the GPU encodes the
-same references with the VAE, so it always finishes first; latents, masks, and text embeddings are bit-identical in
-every GPU placement.
+For a full-token comparison with the same six-step sampler and FP8 text encoder as the student, use
+`--mode baseline --sampler pika --text-encoder fp8`. By itself, `--mode baseline` selects the base sampler and BF16 text encoder.
 
 </details>
 
 ## <a name="codec_pruning"></a> Codec Pruning 🧩
 
-Codec pruning decides, before the model runs, which condition tokens to drop: it re-encodes each reference with H.264
-and drops the tokens the encoder spends neither motion nor residual on. It reads pixels alone (no model, no GPU) and
-runs on the CPU while the VAE encodes, so it adds no time.
+Codec pruning uses motion and residuals from an H.264 encode to identify redundant visual reference tokens.
+Mask preparation runs on the CPU and can overlap GPU work. If the masks are still being prepared when the DiT needs them,
+it waits for them.
 
 It is also a training-free design: on the released models without the LoRA, codec pruning already provides good
 results in many cases, especially on images. The CodecOPSD LoRA keeps the teacher's quality at larger drops.
 
 ### Recommended mask settings
 
-The mask decides which condition tokens the model reads. Two modes: **threshold** keeps a token when the codec spends
-motion or residual on it, so the drop follows the content; **priority drop** drops a fixed share of a video's tokens,
-the least informative first. Everything below is already the default, so nothing needs tuning.
+The tables below apply to **MiniMax-H3**. Threshold pruning keeps tokens with enough motion or residual.
+For video, the default uses the larger of the threshold drop rate and the requested share. Some bundled examples
+explicitly select a fixed share. [MAGI-2](docs/magi2.md#parallel-reference-processing) prunes visual references
+only in the DiT and uses a 16 × 16 spatial grid. Its VLM sees all references.
 
 **Pictures and general videos** (MiniMax-H3 Ref2VA and MiniMax-H3-Image): the settings we ship and find stable.
 
 | Condition | Mode | Setting |
 |---|---|---|
-| Pictures | threshold | a fixed residual threshold (default `--picture-thresholds 4.0 1.5`); the VLM uses 0.25 x the thresholds and keeps more of each picture, where we observed closer facial similarity (default `--vlm-scale 0.25`) |
-| General videos (RGB footage) | priority drop | drop 70 %, the most stable (default `--video-drop 0.7`); 66 to 75 % also work, lower for strong camera motion or busy scenes; the VLM reuses the same mask (default) |
+| Pictures | threshold | `--picture-thresholds 4.0 1.5`. The residual threshold decreases above a 1024 px short side. The VLM scales the thresholds by 0.25 (`--vlm-scale 0.25`). |
+| General videos (RGB footage) | priority drop | Default `--video-drop 0.7` sets a 70% minimum. The VLM reuses the DiT mask. For busy scenes or strong camera movement, try a lower minimum. |
 
 **Condition videos** (sketch, surface normal, depth, edge, ...): the threshold, for an almost lossless drop (the
 output stays as close to the full-token one as a change of seed). Regular conditions share one setting; sparse marks
@@ -559,9 +598,9 @@ The [training guide](train/README.md) covers the loss, checkpointing, and how to
 app.py                            the Gradio demos: python app.py ref2va | ref2va_extreme (the default) | ref2image
 inference/
   magi2/                          MAGI-2 launcher, SGLang plugin and isolated environments (docs/magi2.md)
-  generate.py                     one-line inference for models in cli/ (bundled examples or your own inputs)
+  generate.py                     MiniMax-H3 inference (bundled examples or your own inputs)
   cli/                            each model's command line: minimax_h3_ref2va.py, minimax_h3_ref2va_extreme.py,
-                                  minimax_h3_image.py, cosmos3.py
+                                  minimax_h3_image.py
   demo/                           the Gradio demo, one module per part (demo/__init__.py lists them)
   load.py                         the models, building a pipeline, offload (shared)
   extreme/                        consumer GPU inference, memory plans, INT8 and fused kernels

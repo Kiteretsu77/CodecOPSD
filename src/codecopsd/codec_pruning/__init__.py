@@ -8,6 +8,6 @@ Codec pruning is a contribution of this paper; please cite it if you use, modify
 """
 
 from .codec import (
-    CONDITIONS, COSMOS3, MINIMAX_H3, PRIORITY_DROP, SETTINGS, PruneMasks, drop_mask, frame_groups, keep_mask, prune,
+    CONDITIONS, MINIMAX_H3, PRIORITY_DROP, SETTINGS, PruneMasks, drop_mask, frame_groups, keep_mask, prune,
     settings, submit_prune, to_rgb24,
 )
