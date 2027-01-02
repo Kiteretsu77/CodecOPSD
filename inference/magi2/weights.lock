@@ -82,8 +82,8 @@ ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003      6722759  v
 5d0a43babc4e07a02409e407d58dac17b53fbab8f963fa9da981eaa2e5925c90          700  config.json
 7cb0c2478cbfa51d34634a290cbb17b4f8225708370d0f21d3f468d20c542b94    428501176  model.safetensors
 
-[lora HikariDawn/CodecOPSD-MAGI-2 1bafc3cb60668d858714437fb61adaccb71ee7bd adapters]
-d0d03bd05570d87a0ecadce9bf1c79ebf96c06bfcbe9acde5af751bea4cc4a8b   1774259288  codecopsd_magi2_v0.1.safetensors
+[lora HikariDawn/CodecOPSD-MAGI-2 66918210fef96d9cd7afed47ebd0b54246a755c3 adapters]
+996ef013f98f40a1b546c655c540925187593286f346b02b0fe63fd6bbcc789a   1774259288  codecopsd_magi2_v0.1.safetensors
 
 [dmd2 Alissonerdx/MAGI-2-ComfyUI bfa42368ea1f95ad3432900b1d54d5f15e555e54 adapters]
 585b6825aece1ddd41f399cbbce8c6ce0b1e72c09ab2717adb2a31f92e521091    113280072  loras/magi2_dmd2_v3_4-6step_WIP_g0042.safetensors

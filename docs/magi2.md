@@ -9,8 +9,8 @@ visual references. Both runs leave the base checkpoint intact.
 | `baseline` (Teacher) | MAGI-2 GPTQ INT4 V1 | All tokens | None |
 | `compress` (+ CodecOPSD) | Same as Teacher | Retained tokens at their original positions | MAGI-2 CodecOPSD LoRA |
 
-The **v0.1** student is the 443,547,648-parameter MAGI-2 adapter at update 1,000. Its rank is 128.
-The earlier rank-64 preview is a separate training run that also reached update 1,000.
+The **v0.1** student is the 443,547,648-parameter MAGI-2 adapter from **training step 2,000**. Its rank is 128.
+The earlier rank-64 preview comes from a separate training run.
 Check the rank and layout when selecting a checkpoint. The optional six-step DMD2 adapter can be
 applied to either mode.
 
@@ -57,6 +57,7 @@ done
 
 Run this from the repository root after [setup](#setup). Choose a disk with **at least 360 GB free**.
 Set `MAGI2_ROOT` to a directory on that disk. Both modes use the same GPTQ INT4 V1 files.
+
 **Already have the base?** Append `--only lora` to the last line and point `MAGI2_MODEL` at your existing base.
 
 ```bash
@@ -65,6 +66,15 @@ export MAGI2_ROOT="$PWD/models/magi2"
 export MAGI2_MODEL="$MAGI2_ROOT/v1/MAGI-2-int4"
 export MAGI2_LORA="$MAGI2_ROOT/adapters/codecopsd_magi2_v0.1.safetensors"
 "$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT"
+```
+
+**Upgrading v0.1 from step 1,000.** The step-2,000 checkpoint keeps the same filename. Update your checkout to get the current
+`inference/magi2/weights.lock`. After setting the variables above, move your old adapter to a backup and download just the LoRA.
+The downloader checks the file contents even when the size matches.
+
+```bash
+mv -n "$MAGI2_LORA" "$MAGI2_LORA.step-1000.bak"
+"$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --only lora
 ```
 
 The [downloader](../inference/magi2/download.py) fetches **70 files (352.24 GB)** one at a time.
@@ -83,7 +93,7 @@ HTTP ranges. If a file fails verification, move that file aside and rerun. Other
 "$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --dry-run
 # Teacher only, including the companion components (350.47 GB).
 "$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --only base
-# CodecOPSD v0.1 only (1.77 GB).
+# CodecOPSD v0.1 only (training step 2,000, 1.77 GB).
 "$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --only lora
 # Verify the full set offline. Append --only base or --only lora for a partial set.
 "$MAGI2_PYTHON" -I inference/magi2/download.py --root "$MAGI2_ROOT" --verify
@@ -228,13 +238,14 @@ args=(--model "$MAGI2_MODEL" --prompt-file virginia.txt
     --lora "$MAGI2_LORA" --video-drop 0.70 --out outputs/virginia_student.mp4
 ```
 
-| Measurement | Teacher | + CodecOPSD (step 1,000) |
+| Measurement | Teacher | + CodecOPSD v0.1 (training step 2,000) |
 |---|---:|---:|
 | Visual reference tokens | 67,824 | 19,922 |
-| Denoising | 83.98 s | 50.08 s |
-| Full request | 90.08 s | 56.00 s |
+| Denoising | 167.17 s | 99.76 s |
+| Full request | 173.20 s | 105.57 s |
 
-For the 8-step previews above, we timed one request per model after warmup on 8 × H100 (80 GB each) with GPTQ INT4 experts resident on the GPUs.
+The table reports 16-step inference with the original reference files, seed 202 and a 70% video pruning floor.
+We timed one request per model after warmup on 8 × H100 (80 GB each) with GPTQ INT4 experts resident on the GPUs.
 Request time includes encoding, denoising, decoding and writing the output. Model loading, warmup and CPU mask
 preparation are excluded. We used the evaluation runtime with precomputed masks for these measurements.
 
@@ -270,7 +281,7 @@ Pruning only affects visual reference rows in the DiT. Retained rows keep their 
 | Legacy CodecOPSD | 64 | QKV, attention output, shared MLP gate/up and down | 113,246,208 |
 | DMD2 v3 g0042 | 32 | QKV, attention output, shared MLP gate/up and down | 56,623,104 |
 
-The v0.1 export has `layout=magi2_visual_444_v1`, `rank=128`, `alpha=128` and `update=1000`.
+The v0.1 export has `layout=magi2_visual_444_v1`, `rank=128`, `alpha=128` and `update=2000`.
 The loader supports other updates of the same layout. The modality MLP has three packed output slices.
 Only its first slice, for video, receives a delta. The audio and text slices stay unchanged.
 

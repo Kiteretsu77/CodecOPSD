@@ -110,11 +110,11 @@ logo printed on the mug.
 ### MAGI-2 (reference-to-video generation)
 
 <a name="magi2-duel"></a>**Duel under the stars** · 2 pictures + 3 videos → 896 × 512, 102 frames at 25 fps, 16 steps, 8 × H100.<br>
-<sub>GPTQ INT4 · CodecOPSD v0.1 · Two fighters, one motion clip, a camera move and a spark effect.</sub>
+<sub>GPTQ INT4 · CodecOPSD v0.1 · Training step 2,000 · Two fighters, one motion clip, a camera move and a spark effect.</sub>
 
 <img src="assets/readme/vis/magi2_duel/refs.jpg" width="100%" alt="Two character portraits and stills from the motion, camera and sparks references">
 
-| Teacher (all tokens)<br><sub>84.79 s</sub> | **+ CodecOPSD** · **2.4× faster**<br><sub>35.30 s · tokens 70,912 → 18,972 (−73.2%)</sub> |
+| Teacher (all tokens)<br><sub>84.79 s</sub> | **+ CodecOPSD** · **2.41× faster**<br><sub>35.24 s · tokens 70,912 → 18,972 (−73.2%)</sub> |
 |:---:|:---:|
 | <img src="assets/readme/vis/magi2_duel/out_0.webp" width="100%" alt="Teacher with all reference tokens"> | <img src="assets/readme/vis/magi2_duel/out_1.webp" width="100%" alt="The same duel with CodecOPSD"> |
 
@@ -137,8 +137,8 @@ The silent 616 × 352 WebP previews show all 102 frames at 33 ms per frame (3.37
 
 | One warm request per model | Teacher | + CodecOPSD v0.1 |
 | :--- | ---: | ---: |
-| Denoising | 84.79 s | 35.30 s |
-| Full request | 88.32 s | 38.72 s |
+| Denoising | 84.79 s | 35.24 s |
+| Full request | 88.32 s | 38.61 s |
 
 The evaluation used 8 × H100 (80 GB each) and precomputed masks. Request time excludes model loading, warmup and mask preparation.
 
@@ -187,7 +187,7 @@ on its own rollouts from the teacher, which sees every condition token:
    Describe each input’s role in the prompt. Reference images guide appearance without fixing the first frame.
 2. **Visual reference pruning.** The VLM sees every reference. CodecOPSD reduces the image and video reference
    tokens in the DiT while preserving their positions. Text, audio, and target video tokens stay intact.
-3. **CodecOPSD v0.1.** The rank-128 adapter updates attention, shared MLPs, video-specific MLP slices and
+3. **CodecOPSD v0.1.** The current checkpoint is from training step 2,000. The rank-128 adapter updates attention, shared MLPs, video-specific MLP slices and
    split/merge projections across blocks 2–37. The router and GPTQ INT4 experts stay frozen.
    The [launcher](docs/magi2.md#adapter-scope) also reads the earlier rank-64 adapter.
 
@@ -335,6 +335,8 @@ decoded frame for a total of 122 frames (4.88 s). To match the [duel](#magi2-due
   base, companion components and [CodecOPSD v0.1 LoRA](https://huggingface.co/HikariDawn/CodecOPSD-MAGI-2#weights).
 - **LoRA only (1.77 GB).** If you have the [assembled base](docs/magi2.md#weights), set `MAGI2_MODEL` to its directory
   and append `--only lora` to the download command below.
+- **Upgrading v0.1.** The filename is unchanged. Update your checkout, move the old adapter aside and use `--only lora`
+  to [download the checkpoint from training step 2,000](docs/magi2.md#weights).
 
 ```bash
 MAGI2_PYTHON="$PWD/inference/magi2/.venv/runtime/bin/python"
